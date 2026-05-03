@@ -80,22 +80,13 @@ export default function Home() {
           {/* Outer Card */}
           <div className="border border-[#CFE2A7] rounded-[16px] sm:rounded-[20px] lg:rounded-[24px] mx-auto max-w-[1180px]">
 
-
             <div className="grid grid-cols-1 md:grid-cols-2 gap-[24px] lg:gap-[40px] items-start md:items-stretch p-[16px] sm:p-[24px] lg:p-[40px]">
 
+              {/* LEFT CARD */}
+              <div className="relative w-full md:h-full rounded-[16px] border border-[#CFE2A7] overflow-hidden">
 
-
-              <div className="relative w-full md:h-full rounded-[12px] overflow-hidden">
-
-
-
-                {/* SVG BORDER */}
-                <WeCombineBorder />
-
-                {/* ICON — TOP CLIP SPACE */}
-                <div
-                  className=" absolute top-[2px] left-[2px] w-[56px] h-[56px] sm:w-[64px] sm:h-[64px] flex items-center justify-center rounded-[14px "
-                >
+                {/* ICON */}
+                <div className="absolute top-[16px] left-[16px] w-[56px] h-[56px] sm:w-[64px] sm:h-[64px] flex items-center justify-center rounded-[14px]">
                   <Image
                     src="/aboutus-icon.svg"
                     alt="About Us icon"
@@ -107,38 +98,35 @@ export default function Home() {
                 </div>
 
                 {/* CONTENT */}
-                <div className="relative z-10 flex flex-col h-full px-[24px] sm:px-[32px] lg:px-[40px] pt-[56px] pb-[56px]">
-                  <h3
-                    className="text-[36px] sm:text-[48px] lg:text-[52px] 2xl:text-[72px] font-poppins font-medium text-[#00360C] mt-[32px]"
-                  >
+                <div className="flex flex-col h-full px-[20px] sm:px-[28px] lg:px-[36px] pt-[80px] pb-[80px]">
+
+                  <h3 className="text-[36px] sm:text-[48px] lg:text-[52px] 2xl:text-[72px] font-poppins font-medium text-[#00360C]">
                     About Us
                   </h3>
 
-                  <p className="mt-6 text-[#00360C] text-[14px] sm:text-[15px] lg:text-[16px] 2xl:text-[18px] leading-[1.8] max-w-[720px] mb-[64px]">
+                  <p className="mt-6 text-[#00360C] text-[14px] sm:text-[15px] lg:text-[16px] 2xl:text-[18px] leading-[1.8] max-w-[720px]">
                     Buddy’s Burrow is an environmental learning platform designed to help students understand nature in a clear, practical way. Through simple explanations, real - world examples, and hands-on activities, we teach young people how ecosystems work, why wildlife matters, and how small actions can help protect the planet. Our mission is to build a generation that understands the environment - and feels empowered to care for it.
                   </p>
 
                 </div>
 
-                {/* BUTTON — BOTTOM RIGHT CLIP SPACE */}
-                <div
-                  className=" absolute bottom-[1px] right-[1px] z-50"
-                >
-                  <Link href="/aboutus"
-                    className=" flex items-center gap-3 px-1 py-1 rounded-[8px] border-[1px] border-[#005715] text-[#005715] font-semibold text-[15px] transition"
+                {/* BUTTON */}
+                <div className="absolute bottom-[16px] right-[16px]">
+                  <Link
+                    href="/aboutus"
+                    className="flex items-center gap-3 px-3 py-2 rounded-[10px] border border-[#005715] text-[#005715] font-semibold text-[15px] transition"
                   >
                     View more
-                    <span
-                      className="flex items-center justify-center w-9 h-9 rounded-[6px] bg-[#005715] text-white"
-                    >
+                    <span className="flex items-center justify-center w-9 h-9 rounded-[8px] bg-[#005715] text-white">
                       <img
                         src="/arrow-up-icon.svg"
                         alt=""
-                        className="w-[30%] h-[30%] sm:w-[35%] sm:h-[35%] lg:w-[40%] lg:h-[40%]"
+                        className="w-[40%] h-[40%]"
                       />
                     </span>
                   </Link>
                 </div>
+
               </div>
 
               {/* LEFT IMAGE */}
@@ -176,17 +164,13 @@ export default function Home() {
                 />
               </div>
 
-              <div className="relative p-[32px] sm:p-[40px] lg:p-[56px]">
-                {/* SVG BORDER */}
-                <WeCombineBorder />
+              <div className="relative border border-[#CFE2A7] rounded-[16px] sm:rounded-[20px] lg:rounded-[24px] p-[32px] sm:p-[40px] lg:p-[56px] overflow-hidden">
 
-                {/* ICON — TOP CLIP SPACE */}
-                <div
-                  className=" absolute top-[2px] left-[2px] w-[56px] h-[56px] sm:w-[64px] sm:h-[64px] flex items-center justify-center rounded-[14px]"
-                >
+                {/* ICON */}
+                <div className="absolute top-[16px] left-[16px] w-[56px] h-[56px] sm:w-[64px] sm:h-[64px] flex items-center justify-center">
                   <Image
                     src="/course-icon.svg"
-                    alt="We Combine icon"
+                    alt="Courses icon"
                     width={72}
                     height={72}
                     className="object-contain"
@@ -195,38 +179,31 @@ export default function Home() {
                 </div>
 
                 {/* CONTENT */}
-                <h3
-                  className="text-[36px] sm:text-[48px] lg:text-[64px] font-poppins font-medium text-white mt-[32px]"
-                >
+                <h3 className="text-[36px] sm:text-[48px] lg:text-[64px] font-poppins font-medium text-white mt-[40px]">
                   Courses
                 </h3>
 
-                <p className="mt-6 text-[#00360C] leading-[1.7] text-white max-w-[720px] mb-[64px] text-[16px]">
+                <p className="mt-6 text-white leading-[1.7] max-w-[720px] mb-[80px] text-[16px]">
                   Our courses break down environmental science into clear, engaging lessons for teens. Whether it’s understanding biomes, studying wildlife, learning about climate change, or exploring how ecosystems interact, each course lets students learn at their own pace. Assignments, activities, and certificate pathways reinforce learning, giving them knowledge and a sense of accomplishment while sparking curiosity and building lasting environmental awareness.
                 </p>
 
-                {/* BUTTON — BOTTOM RIGHT CLIP SPACE */}
-                <div
-                  className=" absolute bottom-[1px] right-[1px]"
-                >
-                  <Link href="/courses"
-                    className=" flex items-center gap-3 px-1 py-1 rounded-[8px] border-[1px] bg-white border-[#005715] text-[#005715] font-semibold text-[15px] transition"
+                {/* BUTTON */}
+                <div className="absolute bottom-[16px] right-[16px]">
+                  <Link
+                    href="/courses"
+                    className="flex items-center gap-3 px-3 py-2 rounded-[10px] border border-[#005715] bg-white text-[#005715] font-semibold text-[15px]"
                   >
                     View courses
-                    <span
-                      className="flex items-center justify-center w-9 h-9 rounded-[6px] bg-[#005715] text-white"
-                    >
+                    <span className="flex items-center justify-center w-9 h-9 rounded-[8px] bg-[#005715] text-white">
                       <img
                         src="/arrow-up-icon.svg"
                         alt=""
-                        className="w-[30%] h-[30%] sm:w-[35%] sm:h-[35%] lg:w-[40%] lg:h-[40%]"
+                        className="w-[40%] h-[40%]"
                       />
                     </span>
                   </Link>
                 </div>
               </div>
-
-
             </div>
           </div>
         </div>
@@ -241,14 +218,10 @@ export default function Home() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-[20px] sm:gap-[24px] lg:gap-[32px] items-center m-[16px] sm:m-[24px] lg:m-[32px]">
 
 
-              <div className="relative p-[32px] sm:p-[40px] lg:p-[56px]">
-                {/* SVG BORDER */}
-                <WeCombineBorder />
+              <div className="relative border border-[#CFE2A7] rounded-[16px] sm:rounded-[20px] lg:rounded-[24px] p-[32px] sm:p-[40px] lg:p-[56px] overflow-hidden">
 
-                {/* ICON — TOP CLIP SPACE */}
-                <div
-                  className=" absolute top-[2px] left-[2px] w-[56px] h-[56px] sm:w-[64px] sm:h-[64px] flex items-center justify-center rounded-[14px "
-                >
+                {/* ICON */}
+                <div className="absolute top-[16px] left-[16px] w-[56px] h-[56px] sm:w-[64px] sm:h-[64px] flex items-center justify-center">
                   <Image
                     src="/event-icon.svg"
                     alt="Events icon"
@@ -260,35 +233,31 @@ export default function Home() {
                 </div>
 
                 {/* CONTENT */}
-                <h3
-                  className="text-[36px] sm:text-[48px] lg:text-[64px] font-poppins font-medium text-[#00360C] mt-[32px]"
-                >
+                <h3 className="text-[36px] sm:text-[48px] lg:text-[64px] font-poppins font-medium text-[#00360C] mt-[40px]">
                   EVENTS
                 </h3>
 
-                <p className="mt-6 text-[#00360C] leading-[1.7] max-w-[720px] mb-[64px]">
+                <p className="mt-6 text-[#00360C] leading-[1.7] max-w-[720px] mb-[80px]">
                   Buddy’s Burrow events are built to connect learning with real-life experiences. Students can participate in clean-up drives, nature walks, environmental workshops, school outreach activities, and community awareness programs that make learning hands-on and memorable. These events help young people see the impact of their actions, understand local environmental challenges, and engage directly with nature. Every event is designed to be safe, meaningful, and inspiring, allowing students to take what they learn and apply it in the real world.
                 </p>
 
-                {/* BUTTON — BOTTOM RIGHT CLIP SPACE */}
-                <div
-                  className=" absolute bottom-[1px] right-[1px]"
-                >
-                  <Link href="/events"
-                    className=" flex items-center gap-3 px-1 py-1 rounded-[8px] border-[1px] border-[#005715] text-[#005715] font-semibold text-[15px] transition"
+                {/* BUTTON */}
+                <div className="absolute bottom-[16px] right-[16px]">
+                  <Link
+                    href="/events"
+                    className="flex items-center gap-3 px-3 py-2 rounded-[10px] border border-[#005715] text-[#005715] font-semibold text-[15px]"
                   >
                     Explore events
-                    <span
-                      className="flex items-center justify-center w-9 h-9 rounded-[6px] bg-[#005715] text-white"
-                    >
+                    <span className="flex items-center justify-center w-9 h-9 rounded-[8px] bg-[#005715] text-white">
                       <img
                         src="/arrow-up-icon.svg"
                         alt=""
-                        className="w-[30%] h-[30%] sm:w-[35%] sm:h-[35%] lg:w-[40%] lg:h-[40%]"
+                        className="w-[40%] h-[40%]"
                       />
                     </span>
                   </Link>
                 </div>
+
               </div>
 
               {/* Right IMAGE */}

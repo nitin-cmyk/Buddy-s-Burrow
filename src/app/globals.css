@@ -13,3 +13,15 @@ body {
   font-family: 'Poppins', sans-serif;
 } */
 
+.clip-card {
+  --cut: 60px;
+
+  clip-path: polygon(
+    var(--cut) 0%,
+    100% 0%,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0% 100%,
+    0% var(--cut)
+  );
+}

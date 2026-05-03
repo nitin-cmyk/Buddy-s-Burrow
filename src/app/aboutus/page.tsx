@@ -100,14 +100,10 @@ export default function AboutPage() {
                                 />
                             </div>
 
-                            <div className="relative p-[32px] sm:p-[40px] lg:p-[56px]">
-                                {/* SVG BORDER */}
-                                <WeCombineBorder />
+                            <div className="relative border border-[#CFE2A7] rounded-[16px] sm:rounded-[20px] lg:rounded-[24px] p-[32px] sm:p-[40px] lg:p-[56px] overflow-hidden">
 
-                                {/* ICON — TOP CLIP SPACE */}
-                                <div
-                                    className=" absolute top-[2px] left-[2px] w-[56px] h-[56px] sm:w-[64px] sm:h-[64px] flex items-center justify-center rounded-[14px "
-                                >
+                                {/* ICON */}
+                                <div className="absolute top-[16px] left-[16px] w-[56px] h-[56px] sm:w-[64px] sm:h-[64px] flex items-center justify-center">
                                     <Image
                                         src="/wecombineicon.png"
                                         alt="We Combine icon"
@@ -119,41 +115,34 @@ export default function AboutPage() {
                                 </div>
 
                                 {/* CONTENT */}
-                                <h3
-                                    className="text-[36px] sm:text-[48px] lg:text-[64px] font-poppins font-medium text-[#00360C] mt-[32px]"
-                                >
+                                <h3 className="text-[36px] sm:text-[48px] lg:text-[64px] font-poppins font-medium text-[#00360C] mt-[40px]">
                                     We Combine
                                 </h3>
 
-                                <p className="mt-6 text-[#00360C] leading-[1.7] max-w-[720px] mb-[64px]">
+                                <p className="mt-6 text-[#00360C] leading-[1.7] max-w-[720px] mb-[80px]">
                                     We combine simple, clear educational content with hands-on learning and
                                     real-life environmental activities. Our approach blends structured courses,
                                     interactive assignments, and on-ground events to create a balanced learning
                                     experience that helps students connect knowledge with action.
                                 </p>
 
-                                {/* BUTTON — BOTTOM RIGHT CLIP SPACE */}
-                                <div
-                                    className=" absolute bottom-[1px] right-[1px]"
-                                >
-                                    <Link href="/courses"
-                                        className=" flex items-center gap-3 px-1 py-1 rounded-[8px] border-[1px] border-[#005715] text-[#005715] font-semibold text-[15px] transition"
+                                {/* BUTTON */}
+                                <div className="absolute bottom-[16px] right-[16px]">
+                                    <Link
+                                        href="/courses"
+                                        className="flex items-center gap-3 px-3 py-2 rounded-[10px] border border-[#005715] text-[#005715] font-semibold text-[15px]"
                                     >
                                         View courses
-                                        <span
-                                            className="flex items-center justify-center w-9 h-9 rounded-[6px] bg-[#005715] text-white"
-                                        >
+                                        <span className="flex items-center justify-center w-9 h-9 rounded-[8px] bg-[#005715] text-white">
                                             <img
                                                 src="/arrow-up-icon.svg"
                                                 alt=""
-                                                className="w-[30%] h-[30%] sm:w-[35%] sm:h-[35%] lg:w-[40%] lg:h-[40%]"
+                                                className="w-[40%] h-[40%]"
                                             />
                                         </span>
                                     </Link>
                                 </div>
                             </div>
-
-
                         </div>
                     </div>
                 </div>
@@ -169,13 +158,10 @@ export default function AboutPage() {
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-[20px] sm:gap-[24px] lg:gap-[32px] items-center m-[16px] sm:m-[24px] lg:m-[32px]">
 
                             {/* LEFT INNER CARD */}
-                            <div className="relative p-[16px] sm:p-[24px] lg:p-[32px] [--pad:16px] sm:[--pad:24px] lg:[--pad:32px]">
+                            <div className="relative border border-[#CFE2A7] rounded-[16px] sm:rounded-[20px] lg:rounded-[24px] p-[16px] sm:p-[24px] lg:p-[32px] overflow-hidden">
 
-                                {/* SVG BORDER */}
-                                <WeCombineBorder />
-
-                                {/* ICON — TOP CLIP SPACE */}
-                                <div className="absolute top-[calc(var(--pad)-28px)] left-[calc(var(--pad)-28px)] w-[48px] h-[48px] sm:w-[56px] sm:h-[56px] lg:w-[64px] lg:h-[64px] flex items-center justify-center rounded-[14px]">
+                                {/* ICON */}
+                                <div className="absolute top-[16px] left-[16px] w-[48px] h-[48px] sm:w-[56px] sm:h-[56px] lg:w-[64px] lg:h-[64px] flex items-center justify-center">
                                     <Image
                                         src="/earth-icon.png"
                                         alt="Our Mission icon"
@@ -187,11 +173,11 @@ export default function AboutPage() {
                                 </div>
 
                                 {/* CONTENT */}
-                                <h3 className="mt-[32px] text-[28px] sm:text-[40px] lg:text-[64px] font-poppins font-medium text-white">
+                                <h3 className="mt-[48px] text-[28px] sm:text-[40px] lg:text-[64px] font-poppins font-medium text-white">
                                     Our Mission
                                 </h3>
 
-                                <p className="mt-[12px] sm:mt-[16px] text-[14px] sm:text-[15px] lg:text-[16px] leading-[1.6] text-white font-poppins mb-[64px]">
+                                <p className="mt-[12px] sm:mt-[16px] text-[14px] sm:text-[15px] lg:text-[16px] leading-[1.6] text-white font-poppins mb-[80px]">
                                     Our mission is to make environmental education accessible, engaging,
                                     and meaningful for young learners. We aim to help students develop a
                                     deep understanding of nature, build awareness about the planet, and
@@ -200,15 +186,15 @@ export default function AboutPage() {
                                     to grow into an informed and responsible guardian of the environment.
                                 </p>
 
-                                {/* BUTTON — BOTTOM RIGHT CLIP SPACE */}
-                                <div className="absolute bottom-[calc(var(--pad)-32px)] right-[calc(var(--pad)-30px)]">
-                                    <button className="flex items-center gap-3 px-3 py-1 rounded-[8px] border border-[#CFE2A7] text-[#005715] font-semibold text-[15px] bg-white transition">
+                                {/* BUTTON */}
+                                <div className="absolute bottom-[16px] right-[16px]">
+                                    <button className="flex items-center gap-3 px-3 py-1 rounded-[8px] border border-[#CFE2A7] text-[#005715] font-semibold text-[15px] bg-white">
                                         Learn more
                                         <span className="flex items-center justify-center w-9 h-9 rounded-[8px] bg-[#005715] text-white">
                                             <img
                                                 src="/arrow-up-icon.svg"
                                                 alt=""
-                                                className="w-[30%] h-[30%] sm:w-[35%] sm:h-[35%] lg:w-[40%] lg:h-[40%]"
+                                                className="w-[40%] h-[40%]"
                                             />
                                         </span>
                                     </button>

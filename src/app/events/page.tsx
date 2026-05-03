@@ -375,8 +375,8 @@ export default function EventsPage() {
                       <Image
                         src={activity.iconImage}
                         alt={activity.title}
-                        width={48}
-                        height={48}
+                        width={50}
+                        height={50}
                         className={`
                         relative z-10 transition-all duration-300
                         ${selectedActivity === index ? 'scale-120' : 'scale-100 group-hover:scale-105'}
@@ -424,30 +424,28 @@ export default function EventsPage() {
               {/* Text Content (Right Side with Border) */}
               <div
                 className="
-                flex-1 min-h-[320px]
-                h-auto lg:h-[560px]
-                border border-[#90B73B]
-                rounded-[16px]
-                p-6
-                flex flex-col justify-center
-              "
+    relative
+    flex-1 min-h-[320px]
+    h-auto lg:h-[560px]
+    border border-[#90B73B]
+    rounded-[16px]
+    p-6
+    flex flex-col justify-center
+  "
               >
-                <div className="flex items-start gap-3 mb-4">
-                  <div className="relative w-10 h-10 rounded-lg flex items-center justify-center overflow-hidden"
-                    style={{
-                      boxShadow: 'inset 0 0 15px rgba(255,255,255,0.3), 0 4px 16px rgba(0,0,0,0.1)'
-                    }}
-                  >
+                {/* Icon pinned to top-left */}
+                <div className="absolute top-4 left-4 w-10 h-10 rounded-lg overflow-hidden">
+                  <Image
+                    src={activities[selectedActivity].iconImage}
+                    alt={activities[selectedActivity].title}
+                    width={45}
+                    height={45}
+                    className="relative z-10"
+                  />
+                </div>
 
-                    <Image
-                      src={activities[selectedActivity].iconImage}
-                      alt={activities[selectedActivity].title}
-                      width={24}
-                      height={24}
-                      className="relative z-10"
-                    />
-                  </div>
-                  <h3 className="font-poppins font-semibold text-xl sm:text-2xl text-white">
+                <div className="flex items-start gap-3 mb-4">
+                  <h3 className="font-poppins font-medium text-xl sm:text-[40px] text-white">
                     {activities[selectedActivity].title}
                   </h3>
                 </div>
