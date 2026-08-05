@@ -331,30 +331,28 @@ export default function AboutPage() {
 
                     {/* OUTER BORDER WRAPPER */}
                     <div
-                        className="border border-[#CFE2A7] rounded-[12px] sm:rounded-[16px] lg:rounded-[24px] p-[16px] sm:p-[24px] lg:p-[32px]"
+                        className="w-full max-w-[784px] mx-auto border border-[#CFE2A7] rounded-[12px] sm:rounded-[16px] lg:rounded-[24px] p-[16px] sm:p-[24px] lg:p-[32px]"
                     >
                         {/* Team Grid */}
-                        <div
-                            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[16px] sm:gap-[24px] lg:gap-[32px]"
-                        >
+                        <div className="grid max-w-[720px] mx-auto grid-cols-1 sm:grid-cols-2 gap-[24px] sm:gap-[32px]">
                             {/* Team Member 1 */}
-                            <div className="relative w-full h-[200px] sm:h-[240px] lg:h-[300px] rounded-[8px] overflow-hidden">
-                                <Image src="/team1.jpg" alt="Team member" fill className="object-cover" />
+                            <div className="w-full">
+                                <div className="relative aspect-square w-full rounded-[8px] border border-[#90B73B] overflow-hidden">
+                                    <Image src="/nitin.png" alt="Nitin" fill className="object-cover" />
+                                </div>
+                                <p className="mt-[12px] text-center text-[18px] sm:text-[20px] font-poppins font-medium text-[#00360C]">
+                                    Nitin Kancharla
+                                </p>
                             </div>
 
                             {/* Team Member 2 */}
-                            <div className="relative w-full h-[200px] sm:h-[240px] lg:h-[300px] rounded-[8px] overflow-hidden">
-                                <Image src="/team2.jpg" alt="Team member" fill className="object-cover" />
-                            </div>
-
-                            {/* Team Member 3 */}
-                            <div className="relative w-full h-[200px] sm:h-[240px] lg:h-[300px] rounded-[8px] overflow-hidden">
-                                <Image src="/team3.jpg" alt="Team member" fill className="object-cover" />
-                            </div>
-
-                            {/* Team Member 4 */}
-                            <div className="relative w-full h-[200px] sm:h-[240px] lg:h-[300px] rounded-[8px] overflow-hidden">
-                                <Image src="/team4.jpg" alt="Team member" fill className="object-cover" />
+                            <div className="w-full">
+                                <div className="relative aspect-square w-full rounded-[8px] border border-[#90B73B] overflow-hidden">
+                                    <Image src="/alex.jpg" alt="Alex" fill className="object-cover" />
+                                </div>
+                                <p className="mt-[12px] text-center text-[18px] sm:text-[20px] font-poppins font-medium text-[#00360C]">
+                                    Alexandria Azar
+                                </p>
                             </div>
                         </div>
                     </div>
