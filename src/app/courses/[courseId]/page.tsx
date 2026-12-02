@@ -26,7 +26,9 @@ export default function CoursesPage() {
     const [loading, setLoading] = useState(true);
     const [modules, setModules] = useState<any[]>([]);
     const [loadingModules, setLoadingModules] = useState(true);
-    const [completedModules, setCompletedModules] = useState<string[]>([]);
+    const [moduleProgress, setModuleProgress] = useState<
+        Record<string, { passed: boolean }>
+    >({});
 
 
     useEffect(() => {
@@ -80,20 +82,31 @@ export default function CoursesPage() {
     };
 
     const fetchProgress = async () => {
-
         const { data: user } = await supabase.auth.getUser();
         const userId = user.user?.id;
 
         if (!userId) return;
 
-        const { data } = await supabase
+        const { data, error } = await supabase
             .from("user_module_progress")
-            .select("module_id")
+            .select("module_id, passed")
             .eq("user_id", userId)
-            .eq("course_id", courseId)
-            .eq("passed", true);
+            .eq("course_id", courseId);
 
-        setCompletedModules(data?.map(m => m.module_id) || []);
+        if (error) {
+            console.error("Failed to fetch module progress:", error);
+            return;
+        }
+
+        const progressMap: Record<string, { passed: boolean }> = {};
+
+        data?.forEach((item) => {
+            progressMap[item.module_id] = {
+                passed: item.passed ?? false,
+            };
+        });
+
+        setModuleProgress(progressMap);
     };
 
 
@@ -190,11 +203,16 @@ export default function CoursesPage() {
 
                         const previousModule = modules[index - 1];
 
-                        const isCompleted = completedModules.includes(module.id);
+                        const progress = moduleProgress[module.id];
+
+                        const isCompleted = progress?.passed === true;
+
+                        const isOngoing =
+                            progress !== undefined && progress.passed === false;
 
                         const isUnlocked =
                             module.order_index === 1 ||
-                            completedModules.includes(previousModule?.id);
+                            moduleProgress[previousModule?.id]?.passed === true;
 
                         return (
                             <div
@@ -225,9 +243,11 @@ export default function CoursesPage() {
                                     <div className="px-3 sm:px-4 py-[4px] sm:py-[6px]">
                                         {isCompleted
                                             ? "Completed"
-                                            : isUnlocked
-                                                ? "Start Learning"
-                                                : "Locked"}
+                                            : isOngoing
+                                                ? "Ongoing"
+                                                : isUnlocked
+                                                    ? "Start Learning"
+                                                    : "Locked"}
                                     </div>
 
                                     <div className={`w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center

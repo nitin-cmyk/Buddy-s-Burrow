@@ -52,6 +52,8 @@ export default function ModulePage() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [courseCompleted, setCourseCompleted] = useState(false);
+    const [moduleCompleted, setModuleCompleted] = useState(false);
+
 
     useEffect(() => {
         if (!moduleId) return;
@@ -105,6 +107,21 @@ export default function ModulePage() {
                     return;
                 }
             }
+            // CHECK CURRENT MODULE PROGRESS
+            if (uid) {
+                const { data: currentProgress } = await supabase
+                    .from("user_module_progress")
+                    .select("score, passed")
+                    .eq("user_id", uid)
+                    .eq("module_id", moduleId)
+                    .maybeSingle();
+
+                if (currentProgress?.passed === true) {
+                    setModuleCompleted(true);
+                    setSubmitted(true);
+                    setScore(currentProgress.score);
+                }
+            }
 
             // SAFE TO LOAD CONTENT
             setModule({
@@ -150,19 +167,31 @@ export default function ModulePage() {
     };
 
     const selectAnswer = (questionId: string, optionId: string) => {
-        setAnswers(prev => ({ ...prev, [questionId]: optionId }));
+        if (submitted) return;
+
+        setAnswers(prev => ({
+            ...prev,
+            [questionId]: optionId
+        }));
     };
 
     const submitQuiz = async () => {
-
         if (saving) return;
-        setSaving(true);
+        if (moduleCompleted) {
+            return;
+        }
 
         if (Object.keys(answers).length !== questions.length) {
             alert("Please answer all questions before submitting.");
-            setSaving(false);
             return;
         }
+
+        if (!userId) {
+            alert("Please log in to save your progress.");
+            return;
+        }
+
+        setSaving(true);
 
         let correct = 0;
 
@@ -170,45 +199,49 @@ export default function ModulePage() {
             const selected = answers[q.id];
             const correctOption = q.options.find(o => o.is_correct);
 
-            if (selected === correctOption?.id) correct++;
+            if (selected === correctOption?.id) {
+                correct++;
+            }
         });
 
         setScore(correct);
         setSubmitted(true);
 
         const passingScore = Math.ceil(questions.length * 0.6);
-
-        if (correct < passingScore || !userId) {
-            setSaving(false);
-            return;
-        }
+        const passed = correct >= passingScore;
 
         try {
-
-            // get module info
-            const { data: moduleData } = await supabase
-                .from("modules")
-                .select("course_id")
-                .eq("id", moduleId)
-                .single();
-
-            const courseId = moduleData?.course_id;
-
-            await supabase
+            // Save module progress
+            const { error } = await supabase
                 .from("user_module_progress")
-                .upsert({
-                    user_id: userId,
-                    course_id: courseId,
-                    module_id: moduleId,
-                    score: correct,
-                    passed: true,
-                    completed_at: new Date()
-                });
+                .upsert(
+                    {
+                        user_id: userId,
+                        course_id: courseId,
+                        module_id: moduleId,
+                        score: correct,
+                        passed: passed,
+                        completed_at: passed
+                            ? new Date().toISOString()
+                            : null,
+                    },
+                    {
+                        onConflict: "user_id,module_id",
+                    }
+                );
 
-            await checkCourseCompletion(courseId);
+            if (error) {
+                throw error;
+            }
+
+            // Only check course completion if this module was passed
+            if (passed) {
+                await checkCourseCompletion(courseId);
+            }
 
         } catch (err) {
-            console.error("Progress save error", err);
+            console.error("Progress save error:", err);
+            alert("Failed to save your progress. Please try again.");
         } finally {
             setSaving(false);
         }
@@ -462,7 +495,7 @@ export default function ModulePage() {
 
 
             {/* ================= SUBMIT CARD ================= */}
-            {questions.length > 0 && !submitted && (
+            {questions.length > 0 && !submitted && !moduleCompleted && (
 
                 <section className="max-w-[1100px] mx-auto px-4 py-14 border-b border-[#CFE2A7] flex justify-center">
 

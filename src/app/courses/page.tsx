@@ -4,30 +4,95 @@ import Image from "next/image";
 import { Plus } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRouter } from "next/navigation";
+import { Check } from "lucide-react";
 
 export default function CoursesPage() {
 
     const [courses, setCourses] = useState<any[]>([]);
     const [loadingCourses, setLoadingCourses] = useState(true);
     const router = useRouter();
+    const [courseProgress, setCourseProgress] = useState<
+        Record<string, { started: boolean; completed: boolean }>
+    >({});
 
     const fetchCourses = async () => {
-        try {
+        setLoadingCourses(true);
 
-            const { data, error } = await supabase
+        try {
+            const { data: userData } = await supabase.auth.getUser();
+            const userId = userData.user?.id;
+
+            const { data: coursesData, error: coursesError } = await supabase
                 .from("courses")
                 .select("id, title, cover_image_url, display_order")
                 .eq("status", "published")
                 .order("display_order", { ascending: true, nullsFirst: false })
                 .order("created_at", { ascending: false });
 
-            if (error) throw error;
+            if (coursesError) throw coursesError;
 
-            setCourses(data || []);
+            setCourses(coursesData || []);
 
-        } catch (err) {
-            console.error(err);
-            alert("Failed to load courses");
+            if (!userId || !coursesData?.length) {
+                setCourseProgress({});
+                return;
+            }
+
+            // Get all modules belonging to the published courses
+            const { data: modulesData, error: modulesError } = await supabase
+                .from("modules")
+                .select("id, course_id")
+                .in(
+                    "course_id",
+                    coursesData.map((course) => course.id)
+                );
+
+            if (modulesError) throw modulesError;
+
+            // Get this user's module progress
+            const { data: progressData, error: progressError } = await supabase
+                .from("user_module_progress")
+                .select("course_id, module_id, passed")
+                .eq("user_id", userId);
+
+            if (progressError) throw progressError;
+
+            const progressMap: Record<
+                string,
+                { started: boolean; completed: boolean }
+            > = {};
+
+            coursesData.forEach((course) => {
+                const courseModules =
+                    modulesData?.filter(
+                        (module) => module.course_id === course.id
+                    ) || [];
+
+                const courseProgress =
+                    progressData?.filter(
+                        (progress) => progress.course_id === course.id
+                    ) || [];
+
+                const passedModules = courseProgress.filter(
+                    (progress) => progress.passed === true
+                );
+
+                const started = courseProgress.length > 0;
+
+                const completed =
+                    courseModules.length > 0 &&
+                    passedModules.length === courseModules.length;
+
+                progressMap[course.id] = {
+                    started,
+                    completed,
+                };
+            });
+
+            setCourseProgress(progressMap);
+
+        } catch (error) {
+            console.error("Failed to fetch courses:", error);
         } finally {
             setLoadingCourses(false);
         }
@@ -302,7 +367,10 @@ export default function CoursesPage() {
                         )}
 
                         {courses.map(course => (
-                            <div key={course.id} className="border border-[#90B73B] rounded-[12px] overflow-hidden bg-white">
+                            <div
+                                key={course.id}
+                                className="relative border border-[#90B73B] rounded-[12px] overflow-hidden bg-white"
+                            >
 
                                 <div className="relative w-full h-[200px] sm:h-[240px] lg:h-[400px]">
 
@@ -323,14 +391,50 @@ export default function CoursesPage() {
 
                                 </div>
 
-                                <div className="p-[14px] sm:p-[18px] lg:p-[24px]">
-                                    <button
-                                        onClick={() => router.push(`/courses/${course.id}`)}
-                                        className="px-[18px] sm:px-[20px] py-[8px] sm:py-[10px] rounded-[8px] border border-[#00360C] text-[13px] sm:text-[15px] lg:text-[16px] font-poppins font-medium text-[#00360C] hover:bg-[#00360C] hover:text-white transition-all duration-300"
+                                <button
+                                    onClick={() => router.push(`/courses/${course.id}`)}
+                                    className={`absolute bottom-[8px] right-[10px] w-[125px] sm:w-[140px] lg:w-[160px] flex items-center justify-between overflow-hidden rounded-[8px] border cursor-pointer transition-all duration-300 ${courseProgress[course.id]?.completed ||
+                                        courseProgress[course.id]?.started
+                                        ? "bg-[#006B16] border-[#90B73B] text-white hover:bg-[#007A19]"
+                                        : "bg-white border-[#006B16] text-[#006B16] hover:bg-[#F2FFF4]"
+                                        }`}
+                                >
+                                    <span className="flex-1 text-center text-[12px] sm:text-[14px] lg:text-[15px] font-poppins font-medium whitespace-nowrap">
+                                        {courseProgress[course.id]?.completed
+                                            ? "Completed"
+                                            : courseProgress[course.id]?.started
+                                                ? "Continue"
+                                                : "Start Course"}
+                                    </span>
+
+                                    <span
+                                        className={`flex shrink-0 items-center justify-center w-[32px] h-[32px] sm:w-[36px] sm:h-[36px] lg:w-[38px] lg:h-[38px] rounded-[7px] m-[2px] ${courseProgress[course.id]?.completed ||
+                                                courseProgress[course.id]?.started
+                                                ? "bg-white"
+                                                : "bg-[#006B16]"
+                                            }`}
                                     >
-                                        Continue
-                                    </button>
-                                </div>
+                                        {courseProgress[course.id]?.completed ? (
+                                            <Check
+                                                className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] lg:w-[20px] lg:h-[20px]"
+                                                strokeWidth={3}
+                                                color="#006B16"
+                                            />
+                                        ) : (
+                                            <Image
+                                                src={
+                                                    courseProgress[course.id]?.started
+                                                        ? "/arrow_green.svg"
+                                                        : "/arrow_white.svg"
+                                                }
+                                                alt=""
+                                                width={15}
+                                                height={15}
+                                                className="w-[13px] h-[13px] sm:w-[14px] sm:h-[14px] lg:w-[15px] lg:h-[15px]"
+                                            />
+                                        )}
+                                    </span>
+                                </button>
 
                             </div>
                         ))}
