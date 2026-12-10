@@ -348,7 +348,7 @@ export default function AboutPage() {
                             {/* Team Member 2 */}
                             <div className="w-full">
                                 <div className="relative aspect-square w-full rounded-[8px] border border-[#90B73B] overflow-hidden">
-                                    <Image src="/alex.jpeg" alt="Alex" fill className="object-cover" />
+                                    <Image src="/Alex.jpeg" alt="Alex" fill className="object-cover" />
                                 </div>
                                 <p className="mt-[12px] text-center text-[18px] sm:text-[20px] font-poppins font-medium text-[#00360C]">
                                     Alexandria Azar
