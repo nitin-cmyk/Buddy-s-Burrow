@@ -2,8 +2,6 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
-
 export async function POST(request: Request) {
     try {
         const body = await request.json();
@@ -38,6 +36,18 @@ export async function POST(request: Request) {
         if (!baseUrl) {
             throw new Error("NEXT_PUBLIC_APP_URL is not configured.");
         }
+
+        const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+
+        if (!stripeSecretKey) {
+            console.error("STRIPE_SECRET_KEY is not configured.");
+            return NextResponse.json(
+                { error: "Donation checkout is temporarily unavailable." },
+                { status: 503 }
+            );
+        }
+
+        const stripe = new Stripe(stripeSecretKey);
 
         const isMonthly = frequency === "MONTHLY";
 

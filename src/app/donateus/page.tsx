@@ -110,6 +110,10 @@ export default function DonateUsPage() {
                                 community programs, and hands-on learning experiences that help
                                 young minds grow into responsible caretakers of our planet.
                             </p>
+                            <p className="mt-5 text-sm sm:text-base font-normal leading-relaxed">
+                                Buddy&apos;s Burrow is recognized as tax-exempt under Section
+                                501(c)(3) of the Internal Revenue Code.
+                            </p>
                         </div>
 
                         {/* RIGHT DONATION CONTROLS */}

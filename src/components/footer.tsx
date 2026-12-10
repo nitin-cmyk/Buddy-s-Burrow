@@ -137,6 +137,11 @@ export default function Footer() {
           </div>
         </div>
 
+        <p className="mb-6 text-center text-sm text-[#B8D4B8]">
+          Buddy&apos;s Burrow is recognized as tax-exempt under Section 501(c)(3)
+          of the Internal Revenue Code.
+        </p>
+
         {/* ================= FOOTER BOTTOM ================= */}
         <div
           className="
