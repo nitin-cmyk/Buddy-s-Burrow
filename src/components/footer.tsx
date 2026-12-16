@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import {
   Facebook,
   Instagram,
@@ -45,7 +46,7 @@ export default function Footer() {
             </p>
 
             {/* FORM */}
-            <form className="space-y-4 max-w-[50vw]">
+            <form className="space-y-4 w-full max-w-md">
               <div className="flex flex-col sm:flex-row gap-3">
                 <input
                   type="email"
@@ -97,7 +98,7 @@ export default function Footer() {
           </div>
 
           {/* ================= RIGHT: NAV + LOCATIONS ================= */}
-          <div className="lg:col-span-6 p-5 flex flex-col sm:flex-row justify-end gap-36">
+          <div className="lg:col-span-6 lg:p-5 flex flex-row flex-wrap lg:justify-end gap-x-16 gap-y-10 lg:gap-x-36">
 
             {/* NAVIGATION */}
             <div>
@@ -105,20 +106,19 @@ export default function Footer() {
                 Navigation
               </h3>
               <ul className="space-y-3">
-                {["About Us", "Courses", "Events", "News & Recaps"].map((item) => (
-                  <li key={item}>
-                    <a
-                      href={
-                        item === "Courses"
-                          ? "#courses"
-                          : item === "Events"
-                          ? "#events"
-                          : "#"
-                      }
+                {[
+                  { label: "About Us", href: "/aboutus" },
+                  { label: "Courses", href: "/courses" },
+                  { label: "Events", href: "/events" },
+                  { label: "News & Recaps", href: "/news-recaps" },
+                ].map((item) => (
+                  <li key={item.label}>
+                    <Link
+                      href={item.href}
                       className="text-[#B8D4B8] text-sm hover:text-white transition-colors"
                     >
-                      {item}
-                    </a>
+                      {item.label}
+                    </Link>
                   </li>
                 ))}
               </ul>

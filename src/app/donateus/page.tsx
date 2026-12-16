@@ -1,7 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabaseClient";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^[+()\-.\s\d]{7,20}$/;
+
+type DonorField = "fullName" | "email" | "phone" | "message";
 
 export default function DonateUsPage() {
     const [frequency, setFrequency] = useState<"ONE_TIME" | "MONTHLY">("ONE_TIME");
@@ -9,6 +15,54 @@ export default function DonateUsPage() {
     const [customAmount, setCustomAmount] = useState<string>("");
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState("");
+
+    // Donor details
+    const [fullName, setFullName] = useState("");
+    const [email, setEmail] = useState("");
+    const [phone, setPhone] = useState("");
+    const [message, setMessage] = useState("");
+    const [fieldErrors, setFieldErrors] = useState<Partial<Record<DonorField, string>>>({});
+
+    // Prefill for logged-in users (they can still edit)
+    useEffect(() => {
+        const prefill = async () => {
+            const { data } = await supabase.auth.getUser();
+            const user = data.user;
+            if (!user) return;
+
+            setEmail(prev => prev || user.email || "");
+
+            const { data: profile } = await supabase
+                .from("profiles")
+                .select("name")
+                .eq("id", user.id)
+                .maybeSingle();
+
+            const name = profile?.name || (user.user_metadata?.name as string | undefined) || "";
+            setFullName(prev => prev || name);
+        };
+        prefill();
+    }, []);
+
+    const validateDonor = () => {
+        const errs: Partial<Record<DonorField, string>> = {};
+        const name = fullName.trim();
+
+        if (name.length < 2) errs.fullName = "Please enter your full name.";
+        else if (name.length > 100) errs.fullName = "Name must be 100 characters or fewer.";
+
+        if (!EMAIL_RE.test(email.trim())) errs.email = "Please enter a valid email address.";
+
+        if (phone.trim() && !PHONE_RE.test(phone.trim())) errs.phone = "Please enter a valid phone number, or leave it empty.";
+
+        if (message.trim().length > 500) errs.message = "Message must be 500 characters or fewer.";
+
+        setFieldErrors(errs);
+        return Object.keys(errs).length === 0;
+    };
+
+    const clearFieldError = (field: DonorField) =>
+        setFieldErrors(prev => ({ ...prev, [field]: undefined }));
 
     const handleDonate = async () => {
         setError("");
@@ -28,6 +82,11 @@ export default function DonateUsPage() {
             return;
         }
 
+        if (!validateDonor()) {
+            setError("Please check your details above.");
+            return;
+        }
+
         setIsLoading(true);
 
         try {
@@ -39,6 +98,10 @@ export default function DonateUsPage() {
                 body: JSON.stringify({
                     amount: donationAmount,
                     frequency,
+                    fullName: fullName.trim(),
+                    email: email.trim(),
+                    phone: phone.trim(),
+                    message: message.trim(),
                 }),
             });
 
@@ -85,7 +148,7 @@ export default function DonateUsPage() {
                     {/* Glass text */}
                     <div className="absolute bottom-[20px] sm:bottom-[28px] lg:bottom-[80px] left-[16px] sm:left-[24px] lg:left-[92px] z-10 max-w-[300px] sm:max-w-[420px] lg:max-w-[520px]">
                         <div className="bg-black/20 backdrop-blur-[10px]  shadow-xl rounded-[10px] sm:rounded-[12px] px-[16px] sm:px-[20px] lg:px-[24px] py-[14px] sm:py-[16px] lg:py-[20px]">
-                            <h2 className="text-white text-[22px] sm:text-[28px] lg:text-[52px] font-medium font-poppins leading-[62px]">
+                            <h2 className="text-white text-[22px] sm:text-[28px] lg:text-[52px] font-medium font-poppins leading-snug lg:leading-[62px]">
                                 Together, We Grow a Greener Future
                             </h2>
                         </div>
@@ -183,6 +246,80 @@ export default function DonateUsPage() {
                             </div>
 
 
+                            {/* Donor details */}
+                            <div className="flex flex-col gap-[16px] mt-[8px]">
+                                <h3 className="text-[20px] font-medium text-[#33470B]">Your details</h3>
+
+                                <div>
+                                    <label htmlFor="donor-name" className="block text-[16px] text-[#33470B] font-medium mb-[6px]">
+                                        Full name <span className="text-red-600">*</span>
+                                    </label>
+                                    <input
+                                        id="donor-name"
+                                        type="text"
+                                        autoComplete="name"
+                                        value={fullName}
+                                        onChange={(e) => { setFullName(e.target.value); clearFieldError("fullName"); }}
+                                        aria-invalid={!!fieldErrors.fullName}
+                                        className={`w-full border ${fieldErrors.fullName ? "border-red-500" : "border-[#90B73B]"} rounded-[12px] bg-transparent px-[16px] py-[16px] text-[#33470B] outline-none focus:border-[#005715]`}
+                                        placeholder="Enter your full name"
+                                    />
+                                    {fieldErrors.fullName && <p className="text-red-600 text-sm mt-1">{fieldErrors.fullName}</p>}
+                                </div>
+
+                                <div>
+                                    <label htmlFor="donor-email" className="block text-[16px] text-[#33470B] font-medium mb-[6px]">
+                                        Email address <span className="text-red-600">*</span>
+                                    </label>
+                                    <input
+                                        id="donor-email"
+                                        type="email"
+                                        autoComplete="email"
+                                        value={email}
+                                        onChange={(e) => { setEmail(e.target.value); clearFieldError("email"); }}
+                                        aria-invalid={!!fieldErrors.email}
+                                        className={`w-full border ${fieldErrors.email ? "border-red-500" : "border-[#90B73B]"} rounded-[12px] bg-transparent px-[16px] py-[16px] text-[#33470B] outline-none focus:border-[#005715]`}
+                                        placeholder="Enter your email (for your receipt)"
+                                    />
+                                    {fieldErrors.email && <p className="text-red-600 text-sm mt-1">{fieldErrors.email}</p>}
+                                </div>
+
+                                <div>
+                                    <label htmlFor="donor-phone" className="block text-[16px] text-[#33470B] font-medium mb-[6px]">
+                                        Phone number <span className="text-[#7B7B7B] font-normal">(optional)</span>
+                                    </label>
+                                    <input
+                                        id="donor-phone"
+                                        type="tel"
+                                        autoComplete="tel"
+                                        value={phone}
+                                        onChange={(e) => { setPhone(e.target.value); clearFieldError("phone"); }}
+                                        aria-invalid={!!fieldErrors.phone}
+                                        className={`w-full border ${fieldErrors.phone ? "border-red-500" : "border-[#90B73B]"} rounded-[12px] bg-transparent px-[16px] py-[16px] text-[#33470B] outline-none focus:border-[#005715]`}
+                                        placeholder="Enter your phone number"
+                                    />
+                                    {fieldErrors.phone && <p className="text-red-600 text-sm mt-1">{fieldErrors.phone}</p>}
+                                </div>
+
+                                <div>
+                                    <label htmlFor="donor-message" className="block text-[16px] text-[#33470B] font-medium mb-[6px]">
+                                        Message <span className="text-[#7B7B7B] font-normal">(optional)</span>
+                                    </label>
+                                    <textarea
+                                        id="donor-message"
+                                        rows={3}
+                                        maxLength={500}
+                                        value={message}
+                                        onChange={(e) => { setMessage(e.target.value); clearFieldError("message"); }}
+                                        aria-invalid={!!fieldErrors.message}
+                                        className={`w-full border ${fieldErrors.message ? "border-red-500" : "border-[#90B73B]"} rounded-[12px] bg-transparent px-[16px] py-[16px] text-[#33470B] outline-none focus:border-[#005715] resize-none`}
+                                        placeholder="Leave a note with your donation"
+                                    />
+                                    {fieldErrors.message && <p className="text-red-600 text-sm mt-1">{fieldErrors.message}</p>}
+                                </div>
+                            </div>
+
+
                             {/* CTA */}
                             <button
                                 type="button"
@@ -206,12 +343,12 @@ export default function DonateUsPage() {
 
             <section className="w-full mb-15">
                 <div className="max-w-[1280px] mx-auto px-[16px] sm:px-[24px] lg:px-[32px] pt-15">
-                    <div className="border border-[#CFE2A7] rounded-[16px] sm:rounded-[20px] lg:rounded-[24px] mx-[0] sm:mx-[24px] lg:mx-[50px] p-[32px]">
+                    <div className="border border-[#CFE2A7] rounded-[16px] sm:rounded-[20px] lg:rounded-[24px] mx-[0] sm:mx-[24px] lg:mx-[50px] p-[12px] sm:p-[24px] lg:p-[32px]">
 
                         {/* INNER BORDER */}
-                        <div className="border border-[#CFE2A7] rounded-[16px] p-8 flex flex-col">
-                            <div className="max-w-[1184px] mx-auto flex flex-col gap-[40px] text-center">
-                                <h2 className="font-poppins font-medium text-[32px] sm:text-[56px] lg:text-[64px] text-[#00360C]">
+                        <div className="border border-[#CFE2A7] rounded-[16px] p-5 sm:p-8 flex flex-col">
+                            <div className="max-w-[1184px] mx-auto flex flex-col gap-[24px] sm:gap-[40px] text-center">
+                                <h2 className="font-poppins font-medium text-[30px] sm:text-[56px] lg:text-[64px] leading-tight text-[#00360C]">
                                     Why Your Support Matters
                                 </h2>
                                 <p className="font-poppins font-normal text-[16px] leading-[24px] text-left text-[#00360C] max-w-[900px] mx-auto">

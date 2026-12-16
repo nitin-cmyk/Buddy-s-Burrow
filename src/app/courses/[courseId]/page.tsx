@@ -130,7 +130,7 @@ export default function CoursesPage() {
         <main className="w-full bg-[#FCFFF7] overflow-x-hidden">
 
             {/* ================= HERO SECTION ================= */}
-            <section className="w-full h-[75vh] sm:h-[85vh] lg:h-screen p-[12px]">
+            <section className="w-full aspect-[4/3] md:aspect-auto md:h-[85vh] lg:h-screen p-[12px]">
                 <div className="relative w-full h-full rounded-[16px] sm:rounded-[20px] lg:rounded-[24px] overflow-hidden">
 
                     <Image
@@ -139,7 +139,7 @@ export default function CoursesPage() {
                         fill
                         priority
                         sizes="100vw"
-                        className="object-cover object-[80%_50%]"
+                        className="object-cover object-center lg:object-[80%_50%]"
                     />
 
 
@@ -210,23 +210,26 @@ export default function CoursesPage() {
                         const isOngoing =
                             progress !== undefined && progress.passed === false;
 
+                        // First module in the list is always open; each next one
+                        // opens when the one before it is passed. Gaps left by
+                        // deleted modules don't matter.
                         const isUnlocked =
-                            module.order_index === 1 ||
+                            index === 0 ||
                             moduleProgress[previousModule?.id]?.passed === true;
 
                         return (
                             <div
                                 key={module.id}
                                 className={`mt-[16px] w-full min-h-[70px] rounded-[16px]
-  flex flex-col sm:flex-row items-start sm:items-center
-  justify-between gap-2
+  flex flex-row items-center
+  justify-between gap-3
   px-[16px] sm:px-[28px] py-[10px]
   ${isCompleted ? "bg-[#90B73B] text-[#00360C]" : isUnlocked ? "bg-[#005715] text-white" : "border border-[#7B7B7B]"}`}
                             >
 
                                 <span className={`text-[14px] sm:text-[22px] font-medium
       ${isUnlocked ? "text-white" : "text-[#00360C]"}`}>
-                                    Module {module.order_index}
+                                    Module {index + 1}
                                 </span>
 
                                 <button
@@ -234,13 +237,13 @@ export default function CoursesPage() {
                                         if (!isUnlocked) return;
                                         router.push(`/courses/${courseId}/modules/${module.id}`);
                                     }}
-                                    className="flex items-center rounded-[8px] justify-between w-[120px] sm:min-w-[200px] bg-white
+                                    className="flex items-center rounded-[8px] justify-between gap-2 min-w-[150px] sm:min-w-[200px] bg-white
         border border-[#005715] text-[#005715]
         font-semibold text-[14px] sm:text-[16px]
         overflow-hidden"
                                 >
 
-                                    <div className="px-3 sm:px-4 py-[4px] sm:py-[6px]">
+                                    <div className="px-3 sm:px-4 py-[4px] sm:py-[6px] whitespace-nowrap">
                                         {isCompleted
                                             ? "Completed"
                                             : isOngoing
@@ -251,7 +254,7 @@ export default function CoursesPage() {
                                     </div>
 
                                     <div className={`w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center
-rounded-[6px] mr-[1px] text-white
+rounded-[6px] mr-[1px] shrink-0 text-white
 ${isUnlocked ? "bg-[#005715]" : "bg-[#7B7B7B]"}`}>
                                         {isUnlocked ? <Check size={16} /> : <Lock size={16} />}
                                     </div>

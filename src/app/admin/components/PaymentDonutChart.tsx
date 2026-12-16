@@ -2,66 +2,60 @@
 
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 
-const data = [
-  { name: "Successful Monthly", value: 53, color: "#84cc16" },
-  { name: "Successful One-Time", value: 320, color: "#3f6212" },
-  { name: "Failed Monthly", value: 29, color: "#ff5a1f" },
-  { name: "Failed One-Time", value: 53, color: "#b91c1c" },
-];
+type Props = {
+  successMonthly: number;
+  successOneTime: number;
+  failedMonthly: number;
+  failedOneTime: number;
+};
 
-const total = data.reduce((acc, item) => acc + item.value, 0);
+export default function PaymentStatusDonut({ successMonthly, successOneTime, failedMonthly, failedOneTime }: Props) {
+  const data = [
+    { name: "Successful Monthly", value: successMonthly, color: "#84cc16" },
+    { name: "Successful One-Time", value: successOneTime, color: "#3f6212" },
+    { name: "Failed Monthly", value: failedMonthly, color: "#ff5a1f" },
+    { name: "Failed One-Time", value: failedOneTime, color: "#b91c1c" },
+  ];
 
-export default function PaymentStatusDonut() {
+  const total = data.reduce((acc, item) => acc + item.value, 0);
+
   return (
-    <div className="bg-white rounded-2xl p-6 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-6">
+    <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm flex flex-col lg:flex-row items-center justify-around gap-6">
 
       {/* Donut Chart */}
-      <div className="relative w-[280px] h-[280px]">
+      <div className="relative w-[200px] h-[200px] sm:w-[260px] sm:h-[260px] shrink-0">
 
-        <ResponsiveContainer>
-          <PieChart>
-            <Pie
-              data={data}
-              innerRadius={55}
-              outerRadius={100}
-              dataKey="value"
-              stroke="none"
-            >
-              {data.map((entry, index) => (
-                <Cell key={index} fill={entry.color} />
-              ))}
-            </Pie>
-          </PieChart>
-        </ResponsiveContainer>
-
-        {/* Floating Percentage Bubbles */}
-        {data.map((item, index) => {
-          const percent = ((item.value / total) * 100).toFixed(0);
-
-          const positions = [
-            "top-[10%] right-[10%]",
-            "bottom-[5%] left-[5%]",
-            "left-[0%] top-[30%]",
-            "top-[0%] left-[40%]",
-          ];
-
-          return (
-            <div
-              key={index}
-              className={`absolute ${positions[index]} bg-gray-100 w-16 h-16 rounded-full flex items-center justify-center text-sm font-semibold shadow`}
-            >
-              {percent}%
-            </div>
-          );
-        })}
+        {total > 0 ? (
+          <ResponsiveContainer>
+            <PieChart>
+              <Pie
+                data={data}
+                innerRadius="40%"
+                outerRadius="75%"
+                dataKey="value"
+                stroke="none"
+              >
+                {data.map((entry, index) => (
+                  <Cell key={index} fill={entry.color} />
+                ))}
+              </Pie>
+            </PieChart>
+          </ResponsiveContainer>
+        ) : (
+          <div className="w-full h-full rounded-full border-[32px] sm:border-[42px] border-gray-100 flex items-center justify-center text-gray-400 text-sm text-center">
+            No payments yet
+          </div>
+        )}
       </div>
 
-      {/* Legend */}
-      <div className="flex flex-col gap-4 w-full max-w-[300px]">
+      {/* Legend with share of all payments */}
+      <div className="flex flex-col gap-3 sm:gap-4 w-full max-w-[340px]">
+
+        <p className="text-[#3f6212] font-semibold">Payment status</p>
 
         {data.map((item, index) => (
           <div key={index} className="flex items-center justify-between">
-            
+
             <div className="flex items-center gap-3">
               <div
                 className="w-4 h-4 rounded-full"
@@ -74,6 +68,11 @@ export default function PaymentStatusDonut() {
 
             <span className="font-semibold text-black">
               {item.value}
+              {total > 0 && (
+                <span className="ml-2 text-gray-400 font-normal text-sm">
+                  ({Math.round((item.value / total) * 100)}%)
+                </span>
+              )}
             </span>
 
           </div>

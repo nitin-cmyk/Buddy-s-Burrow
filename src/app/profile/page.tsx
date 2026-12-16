@@ -4,13 +4,17 @@ import { useEffect, useState } from "react";
 import { User, Info, Search, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
+import { fetchCourseProgress } from "@/lib/courseProgress";
 import Image from "next/image";
 
 export default function ProfilePage() {
   const [tab, setTab] = useState<"certs" | "info">("certs");
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<any>(null);
-  const [certificates, setCertificates] = useState<any[]>([]);
+  // Completed courses = earned certificates (null while loading)
+  const [certificates, setCertificates] = useState<{ id: string; title: string }[] | null>(null);
+  // null = still loading / couldn't be worked out
+  const [courseStats, setCourseStats] = useState<{ ongoing: number; completed: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [showNameModal, setShowNameModal] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
@@ -33,14 +37,31 @@ export default function ProfilePage() {
 
       setProfile(profileData);
 
-      // Fetch certificates
-      const { data: certData } = await supabase
-        .from("certificates")
-        .select("*")
-        .eq("user_id", userData.user.id);
-
-      setCertificates(certData || []);
       setLoading(false);
+
+      // Course stats from the user's module results (published courses only)
+      try {
+        const { data: courses, error } = await supabase
+          .from("courses")
+          .select("id, title")
+          .eq("status", "published");
+        if (error) throw error;
+
+        const progress = await fetchCourseProgress(
+          userData.user.id,
+          (courses ?? []).map((c) => c.id)
+        );
+        const all = Object.values(progress);
+        setCourseStats({
+          ongoing: all.filter((p) => p.started && !p.completed).length,
+          completed: all.filter((p) => p.completed).length,
+        });
+        // One certificate per completed course (drawn by /api/certificates/:id)
+        setCertificates((courses ?? []).filter((c) => progress[c.id]?.completed));
+      } catch (err) {
+        console.error("Failed to load course stats:", err);
+        setCertificates([]);
+      }
     };
 
     fetchData();
@@ -56,13 +77,13 @@ export default function ProfilePage() {
 
   return (
     <main className="min-h-screen bg-[#FCFFF7] pb-10">
-      <h1 className="text-[28px] sm:text-[32px] lg:text-[36px] font-medium text-[#0B3D1C] mb-8 pl-4 sm:pl-8 pt-24">
+      <h1 className="text-[28px] sm:text-[32px] lg:text-[36px] font-medium text-[#0B3D1C] mb-6 sm:mb-8 pl-4 sm:pl-8 pt-28 sm:pt-32">
         My Profile
       </h1>
 
       <div className="rounded-2xl p-6 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between mb-10 px-4 sm:px-8 lg:px-10">
-        <div className="flex items-center gap-5">
-          <div className="w-[80px] h-[80px] bg-[#EBF8CD] border border-[#B3CA7F] rounded-xl flex items-center justify-center">
+        <div className="flex items-center gap-4 sm:gap-5 min-w-0">
+          <div className="w-[64px] h-[64px] sm:w-[80px] sm:h-[80px] shrink-0 bg-[#EBF8CD] border border-[#B3CA7F] rounded-xl flex items-center justify-center">
             <User size={36} className="text-[#455F0F]" />
           </div>
 
@@ -76,10 +97,10 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <div className="flex gap-12 text-center">
-          <Stat label="Ongoing Courses" value={profile?.ongoing_courses || 0} />
-          <Stat label="Courses Completed" value={profile?.completed_courses || 0} />
-          <Stat label="Certificates Earned" value={certificates.length} />
+        <div className="grid grid-cols-3 gap-3 sm:flex sm:gap-12 text-center">
+          <Stat label="Ongoing Courses" value={courseStats ? courseStats.ongoing : "–"} />
+          <Stat label="Courses Completed" value={courseStats ? courseStats.completed : "–"} />
+          <Stat label="Certificates Earned" value={certificates ? certificates.length : "–"} />
         </div>
       </div>
 
@@ -90,7 +111,9 @@ export default function ProfilePage() {
 
       {tab === "certs" && (
         <>
-          {certificates.length === 0 ? (
+          {certificates === null ? (
+            <p className="text-center text-[#00360C] py-10">Loading certificates…</p>
+          ) : certificates.length === 0 ? (
             <EmptyCertificates />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 px-4 sm:px-8 lg:px-10">
@@ -147,25 +170,29 @@ function Stat({ label, value }: any) {
 
 function TabButton({ active, onClick, icon, label }: any) {
   return (
-    <button onClick={onClick} className={`flex-1 flex items-center justify-center gap-2 text-[14px] sm:text-[20px] lg:text-[24px] py-3 sm:py-4 font-medium transition ${active ? "border-t-[6px] rounded-t-[6px] border-[#455F0F] text-[#00360C] bg-[#F6FBE9]" : "hover:bg-[#F6FBE9]"}`}>
+    <button onClick={onClick} className={`flex-1 flex items-center justify-center gap-2 text-[14px] sm:text-[20px] lg:text-[24px] py-3 sm:py-4 font-medium transition border-t-[6px] rounded-t-[6px] ${active ? "border-[#455F0F] text-[#00360C] bg-[#F6FBE9]" : "border-transparent hover:bg-[#F6FBE9]"}`}>
       {icon}
       {label}
     </button>
   );
 }
 
-function CertificateCard({ cert }: any) {
+function CertificateCard({ cert }: { cert: { id: string; title: string } }) {
+  const src = `/api/certificates/${cert.id}`;
   return (
-    <div className="rounded-xl shadow-sm overflow-hidden">
-      <img src={cert.image_url} className="w-full" />
+    <div className="rounded-xl shadow-sm overflow-hidden border border-[#E6EAD8] bg-white">
+      <a href={src} target="_blank" rel="noopener noreferrer" title="Open full size">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={`Certificate for ${cert.title}`} loading="lazy" className="w-full aspect-[930/524] object-cover bg-[#F9FFED]" />
+      </a>
       <div className="p-4">
-        <p className="text-[14px] text-[#0B3D1C] mb-3">
-          {cert.course_title}
+        <p className="text-[14px] font-medium text-[#0B3D1C] mb-3">
+          {cert.title}
         </p>
         <a
-          href={cert.file_url}
-          target="_blank"
-          className="block w-full text-center bg-[#0B3D1C] text-white rounded-lg py-3"
+          href={`${src}?download=1`}
+          download
+          className="block w-full text-center bg-[#0B3D1C] text-white rounded-lg py-3 hover:bg-[#145a2b] transition"
         >
           Download Certificate
         </a>
@@ -488,34 +515,18 @@ function DeleteAccountModal({ onClose }: any) {
       return;
     }
 
-    const { data: userData } = await supabase.auth.getUser();
-    const email = userData?.user?.email;
-
-    // 🔐 Re-authenticate
-    const { error: authError } = await supabase.auth.signInWithPassword({
-      email: email!,
-      password,
-    });
-
-    if (authError) {
-      setError("Incorrect password");
-      setLoading(false);
-      return;
-    }
-
-    // 🗑 Call server to delete
+    // Server identifies the user from their session and re-checks the password
     const res = await fetch("/api/delete-account", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        userId: userData?.user?.id,
-      }),
+      body: JSON.stringify({ password }),
     });
 
     if (!res.ok) {
-      setError("Failed to delete account");
+      const data = await res.json().catch(() => null);
+      setError(data?.error || "Failed to delete account");
       setLoading(false);
       return;
     }

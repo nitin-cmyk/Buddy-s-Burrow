@@ -1,23 +1,8 @@
 "use client";
 
 import CourseEditor from "../../components/CourseAddEdit";
-import { useParams } from "next/navigation";
 
+// The editor loads the course and its modules itself (from the URL's courseId)
 export default function EditCoursePage() {
-  const { courseId } = useParams();
-
-  // Later fetch from DB
-  const mockModules = [
-    { title: "Introduction" },
-    { title: "Ocean Basics" }
-  ];
-
-  return (
-    <CourseEditor
-      mode="edit"
-      initialTitle="Loaded Title"
-      initialBrief="Loaded Brief"
-      modules={mockModules}
-    />
-  );
+  return <CourseEditor mode="edit" />;
 }

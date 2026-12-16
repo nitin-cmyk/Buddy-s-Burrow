@@ -15,7 +15,7 @@ export default function AdminLayout({
 
         <AdminNavbar />
 
-        <div className="p-10">
+        <div className="p-4 sm:p-6 lg:p-10">
           {children}
         </div>
 

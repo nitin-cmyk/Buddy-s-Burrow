@@ -58,9 +58,9 @@ export default function AdminSidebar() {
             {/* SIDEBAR */}
             <aside className={`
                 fixed top-0 left-0 h-screen w-64 bg-white px-6 py-6 flex flex-col justify-between
-                shadow-[1px_1px_5px_0px_#00000040] z-[60]
+                z-[60] lg:shadow-[1px_1px_5px_0px_#00000040]
                 transform transition-transform duration-300
-                ${open ? "translate-x-0" : "-translate-x-full"}
+                ${open ? "translate-x-0 shadow-[1px_1px_5px_0px_#00000040]" : "-translate-x-full"}
                 lg:translate-x-0
             `}>
 

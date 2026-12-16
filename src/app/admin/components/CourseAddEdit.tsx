@@ -31,6 +31,7 @@ export default function CourseEditor({
     const [coverFile, setCoverFile] = useState<File | null>(null);
     const [coverUrl, setCoverUrl] = useState<string | null>(null);
     const [status, setStatus] = useState<"draft" | "published">("draft");
+    const [savedAt, setSavedAt] = useState<Date | null>(null);
 
 
     const router = useRouter();
@@ -62,52 +63,49 @@ export default function CourseEditor({
 
         try {
             if (mode === "create") {
-                let coverUrl = null;
+                let newId = "";
 
-                if (coverFile) {
-                    coverUrl = await uploadCoverImage();
-                }
+                await saveWithCover(async (newCoverUrl) => {
+                    const { data, error } = await supabase
+                        .from("courses")
+                        .insert({
+                            title,
+                            brief,
+                            cover_image_url: newCoverUrl ?? null,
+                            status: "draft",
+                        })
+                        .select()
+                        .single();
 
-                const { data, error } = await supabase
-                    .from("courses")
-                    .insert({
-                        title,
-                        brief,
-                        cover_image_url: coverUrl,
-                        status: "draft",
-                    })
-                    .select()
-                    .single();
-
-                if (error) throw error;
+                    if (error) throw error;
+                    newId = data.id;
+                });
 
                 // redirect to edit page after create
-                router.push(`/admin/courses/${data.id}`);
+                router.push(`/admin/courses/${newId}`);
             } else {
-                let coverUrl = undefined;
+                // Save edits WITHOUT changing status: a published course stays
+                // published. Only Publish/Unpublish changes the status.
+                await saveWithCover(async (newCoverUrl) => {
+                    const { error } = await supabase
+                        .from("courses")
+                        .update({
+                            title,
+                            brief,
+                            cover_image_url: newCoverUrl,
+                            updated_at: new Date().toISOString(),
+                        })
+                        .eq("id", courseId);
 
-                if (coverFile) {
-                    coverUrl = await uploadCoverImage();
-                }
+                    if (error) throw error;
+                });
 
-                const { error } = await supabase
-                    .from("courses")
-                    .update({
-                        title,
-                        brief,
-                        cover_image_url: coverUrl,
-                        status: "draft",
-                        updated_at: new Date().toISOString(),
-                    })
-
-                    .eq("id", courseId);
-
-                if (error) throw error;
+                setSavedAt(new Date());
             }
 
         } catch (err) {
-            console.error("Save draft error:", err);
-            alert("Failed to save draft");
+            console.error("Save course error:", err);
+            alert("Failed to save changes");
         } finally {
             setLoading(false);
         }
@@ -124,30 +122,27 @@ export default function CourseEditor({
 
         setLoading(true);
 
-        let coverUrl = undefined;
-
-        if (coverFile) {
-            coverUrl = await uploadCoverImage();
-        }
-
         try {
             const newStatus = status === "published" ? "draft" : "published";
 
-            const { error } = await supabase
-                .from("courses")
-                .update({
-                    title,
-                    brief,
-                    cover_image_url: coverUrl,
-                    status: newStatus,
-                    was_published: true,
-                    updated_at: new Date().toISOString(),
-                })
-                .eq("id", courseId);
+            await saveWithCover(async (newCoverUrl) => {
+                const { error } = await supabase
+                    .from("courses")
+                    .update({
+                        title,
+                        brief,
+                        cover_image_url: newCoverUrl,
+                        status: newStatus,
+                        was_published: true,
+                        updated_at: new Date().toISOString(),
+                    })
+                    .eq("id", courseId);
 
-            if (error) throw error;
+                if (error) throw error;
+            });
 
             setStatus(newStatus);
+            setSavedAt(new Date());
 
             if (newStatus === "published") {
                 router.push("/admin/courses");
@@ -170,12 +165,31 @@ export default function CourseEditor({
         setLoading(true);
 
         try {
+            // Remember the course's files before the rows are gone (deleting the
+            // course also deletes its modules and topics).
+            const { data: moduleRows } = await supabase
+                .from("modules")
+                .select("id")
+                .eq("course_id", courseId);
+
+            const moduleIds = (moduleRows || []).map((m) => m.id);
+
+            const { data: topicRows } = moduleIds.length
+                ? await supabase.from("topics").select("thumbnail_url").in("module_id", moduleIds)
+                : { data: [] as { thumbnail_url: string | null }[] };
+
             const { error } = await supabase
                 .from("courses")
                 .delete()
                 .eq("id", courseId);
 
             if (error) throw error;
+
+            // Only now remove the files, so a failed delete leaves them intact
+            await removeAssets([
+                getStoragePathFromUrl(coverUrl),
+                ...(topicRows || []).map((t) => getStoragePathFromUrl(t.thumbnail_url)),
+            ]);
 
             router.push("/admin/courses");
 
@@ -205,6 +219,41 @@ export default function CourseEditor({
             .getPublicUrl(filePath);
 
         return data.publicUrl;
+    };
+
+    // Deletes files from course-assets. Never throws: a failed clean-up
+    // shouldn't turn a successful save into an error.
+    const removeAssets = async (paths: (string | null)[]) => {
+        const list = paths.filter((p): p is string => !!p);
+        if (!list.length) return;
+
+        const { data, error } = await supabase.storage.from("course-assets").remove(list);
+
+        if (error || (data?.length ?? 0) < list.length) {
+            console.warn("Some course files could not be deleted:", error ?? list);
+        }
+    };
+
+    // Uploads a newly picked cover (if any) and runs the save with its URL.
+    // On success the cover it replaced is deleted; if the save fails the
+    // new upload is deleted instead, so storage never keeps unused covers.
+    const saveWithCover = async (save: (newCoverUrl: string | undefined) => Promise<void>) => {
+        const newCoverUrl = coverFile ? (await uploadCoverImage()) ?? undefined : undefined;
+
+        try {
+            await save(newCoverUrl);
+        } catch (err) {
+            if (newCoverUrl) await removeAssets([getStoragePathFromUrl(newCoverUrl)]);
+            throw err;
+        }
+
+        if (newCoverUrl) {
+            if (coverUrl && coverUrl !== newCoverUrl) {
+                await removeAssets([getStoragePathFromUrl(coverUrl)]);
+            }
+            setCoverUrl(newCoverUrl);
+            setCoverFile(null); // uploaded; don't upload it again
+        }
     };
 
     const prevPreviewRef = useRef<string | null>(null);
@@ -277,8 +326,8 @@ export default function CourseEditor({
         if (!url) return null;
 
         try {
-            const parts = url.split("/course-assets/");
-            return parts[1] || null;
+            const path = url.split("/course-assets/")[1];
+            return path ? decodeURIComponent(path.split("?")[0]) : null;
         } catch {
             return null;
         }
@@ -298,32 +347,26 @@ export default function CourseEditor({
         try {
             setLoading(true);
 
-            // 🧹 fetch topic images
+            // 🧹 remember topic images before the rows are gone
             const { data: topicsData } = await supabase
                 .from("topics")
                 .select("thumbnail_url")
                 .eq("module_id", moduleId);
 
-            if (topicsData?.length) {
-
-                const paths = topicsData
-                    .map(t => getStoragePathFromUrl(t.thumbnail_url))
-                    .filter(Boolean) as string[];
-
-                if (paths.length) {
-                    await supabase.storage
-                        .from("course-assets")
-                        .remove(paths);
-                }
-            }
-
-            // 🗑 delete module
+            // 🗑 delete module first
             const { error } = await supabase
                 .from("modules")
                 .delete()
                 .eq("id", moduleId);
 
             if (error) throw error;
+
+            // only now remove its images, so a failed delete leaves them intact
+            const paths = (topicsData || [])
+                .map(t => getStoragePathFromUrl(t.thumbnail_url))
+                .filter(Boolean) as string[];
+
+            await removeAssets(paths);
 
             // ✅ remove module from UI instantly
             setModulesList(prev => prev.filter(m => m.id !== moduleId));
@@ -337,6 +380,10 @@ export default function CourseEditor({
     };
 
 
+
+    const statusNote = savedAt
+        ? `Saved at ${savedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${status === "published" ? "Live" : "Draft"}`
+        : status === "published" ? "Course is live" : "Course is a draft";
 
     return (
         <div className="px-4 py-6 sm:px-6 lg:px-10 max-w-[1400px] mx-auto">
@@ -480,7 +527,7 @@ export default function CourseEditor({
             )}
 
             {/* FOOTER */}
-            <div className="flex flex-col lg:flex-row justify-between mt-14">
+            <div className="flex flex-col lg:flex-row justify-between gap-3 mt-14">
 
                 {mode === "create" ? (
                     <button
@@ -502,15 +549,21 @@ export default function CourseEditor({
                             <Trash2 size={22} />
                         </button>
 
-                        {/* DRAFT */}
-                        <button
-                            onClick={handleSaveDraft}
-                            disabled={loading}
-                            className="border-1 border-[#7B7B7B] text-[#3E3E3E] px-6 py-3 rounded-[8px] flex items-center justify-center gap-3 text-[16px] font-medium hover:bg-gray-100 transition disabled:opacity-60"
-                        >
-                            Draft
-                            <FileEdit size={20} />
-                        </button>
+                        {/* SAVE (keeps current status) */}
+                        {/* Desktop: status note hangs below the button without affecting row alignment */}
+                        <div className="relative">
+                            <button
+                                onClick={handleSaveDraft}
+                                disabled={loading || !isValid}
+                                className="w-full border-1 border-[#7B7B7B] text-[#3E3E3E] px-6 py-3 rounded-[8px] flex items-center justify-center gap-3 text-[16px] font-medium hover:bg-gray-100 transition disabled:opacity-60"
+                            >
+                                {loading ? "Saving..." : "Save Changes"}
+                                <FileEdit size={20} />
+                            </button>
+                            <span className="hidden lg:block absolute left-1/2 -translate-x-1/2 top-full mt-1 whitespace-nowrap text-[12px] text-gray-500" aria-live="polite">
+                                {statusNote}
+                            </span>
+                        </div>
 
                         {/* PUBLISH */}
                         <button
@@ -534,6 +587,13 @@ export default function CourseEditor({
                     </>
                 )}
             </div>
+
+            {/* Mobile: status note under the whole button stack so spacing stays even */}
+            {mode !== "create" && (
+                <p className="lg:hidden mt-3 text-center text-[12px] text-gray-500" aria-live="polite">
+                    {statusNote}
+                </p>
+            )}
 
         </div>
     );

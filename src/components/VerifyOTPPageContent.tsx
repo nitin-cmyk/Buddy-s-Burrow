@@ -171,7 +171,7 @@ export default function VerifyOTPPageContent() {
                 Enter OTP
               </label>
 
-              <div className="flex gap-[12px] mb-[10px] flex-wrap">
+              <div className="grid grid-cols-6 gap-[8px] sm:gap-[12px] mb-[10px] max-w-[456px]">
                 {otp.map((digit, i) => (
                   <input
                     key={i}
@@ -183,7 +183,10 @@ export default function VerifyOTPPageContent() {
                     onKeyDown={(e) => handleKeyDown(e, i)}
                     onPaste={handlePaste}
                     maxLength={1}
-                    className="w-[52px] h-[60px] sm:w-[64px] sm:h-[64px] text-center text-[22px] rounded-[14px] border border-[#CFE2A7] outline-none focus:border-[#1E4D12]"
+                    inputMode="numeric"
+                    autoComplete={i === 0 ? "one-time-code" : "off"}
+                    aria-label={`Digit ${i + 1}`}
+                    className="w-full min-w-0 h-[56px] sm:h-[64px] text-center text-[22px] rounded-[14px] border border-[#CFE2A7] outline-none focus:border-[#1E4D12]"
                   />
                 ))}
 

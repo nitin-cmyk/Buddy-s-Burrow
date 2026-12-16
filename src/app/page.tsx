@@ -164,7 +164,7 @@ export default function Home() {
                 />
               </div>
 
-              <div className="relative border border-[#CFE2A7] rounded-[16px] sm:rounded-[20px] lg:rounded-[24px] p-[32px] sm:p-[40px] lg:p-[56px] overflow-hidden">
+              <div className="relative border border-[#CFE2A7] rounded-[16px] sm:rounded-[20px] lg:rounded-[24px] p-[20px] sm:p-[40px] lg:p-[56px] overflow-hidden">
 
                 {/* ICON */}
                 <div className="absolute top-[16px] left-[16px] w-[56px] h-[56px] sm:w-[64px] sm:h-[64px] flex items-center justify-center">
@@ -218,7 +218,7 @@ export default function Home() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-[20px] sm:gap-[24px] lg:gap-[32px] items-center m-[16px] sm:m-[24px] lg:m-[32px]">
 
 
-              <div className="relative border border-[#CFE2A7] rounded-[16px] sm:rounded-[20px] lg:rounded-[24px] p-[32px] sm:p-[40px] lg:p-[56px] overflow-hidden">
+              <div className="relative border border-[#CFE2A7] rounded-[16px] sm:rounded-[20px] lg:rounded-[24px] p-[20px] sm:p-[40px] lg:p-[56px] overflow-hidden">
 
                 {/* ICON */}
                 <div className="absolute top-[16px] left-[16px] w-[56px] h-[56px] sm:w-[64px] sm:h-[64px] flex items-center justify-center">
@@ -279,17 +279,34 @@ export default function Home() {
 
       <section className="w-full mb-15">
         <div className="max-w-[1280px] mx-auto px-[16px] sm:px-[24px] lg:px-[32px] pt-15">
-          <div className="border border-[#CFE2A7] rounded-[16px] sm:rounded-[20px] lg:rounded-[24px] mx-[0] sm:mx-[24px] lg:mx-[50px] p-[32px]">
+          <div className="border border-[#CFE2A7] rounded-[16px] sm:rounded-[20px] lg:rounded-[24px] mx-[0] sm:mx-[24px] lg:mx-[50px] p-[12px] sm:p-[24px] lg:p-[32px]">
 
             {/* INNER BORDER */}
-            <div className="border border-[#CFE2A7] rounded-[16px] p-8 flex flex-col">
-              <div className="max-w-[1184px] mx-auto flex flex-col gap-[40px] text-center">
-                <h2 className="font-poppins font-medium text-[42px] sm:text-[56px] lg:text-[82px] leading-[64.07px] text-[#00360C]">
+            <div className="relative border border-[#CFE2A7] rounded-[16px] px-5 pt-5 sm:px-8 sm:pt-8 pb-[76px] flex flex-col">
+              <div className="max-w-[1184px] mx-auto flex flex-col gap-[24px] sm:gap-[40px] text-center">
+                <h2 className="font-poppins font-medium text-[34px] sm:text-[56px] lg:text-[82px] leading-tight lg:leading-[64.07px] text-[#00360C]">
                   Donate
                 </h2>
                 <p className="font-poppins font-normal text-[16px] leading-[24px] text-left text-[#00360C] max-w-[900px] mx-auto">
                   Your support enables us to offer accessible environmental education, develop interactive learning experiences, and organize community-based programs that nurture awareness, responsibility, and eco-friendly action among young learners. Every contribution strengthens our mission to build a greener, more informed future.
                 </p>
+              </div>
+
+              {/* BUTTON */}
+              <div className="absolute bottom-[16px] right-[16px]">
+                <Link
+                  href="/donateus"
+                  className="flex items-center gap-3 px-3 py-2 rounded-[10px] border border-[#005715] text-[#005715] font-semibold text-[15px]"
+                >
+                  Donate now
+                  <span className="flex items-center justify-center w-9 h-9 rounded-[8px] bg-[#005715] text-white">
+                    <img
+                      src="/arrow-up-icon.svg"
+                      alt=""
+                      className="w-[40%] h-[40%]"
+                    />
+                  </span>
+                </Link>
               </div>
             </div>
 

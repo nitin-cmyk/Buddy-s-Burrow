@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Plus } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
+import { fetchCourseProgress } from "@/lib/courseProgress";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 
@@ -38,56 +39,10 @@ export default function CoursesPage() {
                 return;
             }
 
-            // Get all modules belonging to the published courses
-            const { data: modulesData, error: modulesError } = await supabase
-                .from("modules")
-                .select("id, course_id")
-                .in(
-                    "course_id",
-                    coursesData.map((course) => course.id)
-                );
-
-            if (modulesError) throw modulesError;
-
-            // Get this user's module progress
-            const { data: progressData, error: progressError } = await supabase
-                .from("user_module_progress")
-                .select("course_id, module_id, passed")
-                .eq("user_id", userId);
-
-            if (progressError) throw progressError;
-
-            const progressMap: Record<
-                string,
-                { started: boolean; completed: boolean }
-            > = {};
-
-            coursesData.forEach((course) => {
-                const courseModules =
-                    modulesData?.filter(
-                        (module) => module.course_id === course.id
-                    ) || [];
-
-                const courseProgress =
-                    progressData?.filter(
-                        (progress) => progress.course_id === course.id
-                    ) || [];
-
-                const passedModules = courseProgress.filter(
-                    (progress) => progress.passed === true
-                );
-
-                const started = courseProgress.length > 0;
-
-                const completed =
-                    courseModules.length > 0 &&
-                    passedModules.length === courseModules.length;
-
-                progressMap[course.id] = {
-                    started,
-                    completed,
-                };
-            });
+            const progressMap = await fetchCourseProgress(
+                userId,
+                coursesData.map((course) => course.id)
+            );
 
             setCourseProgress(progressMap);
 
@@ -347,8 +302,8 @@ export default function CoursesPage() {
             </section>
 
 
-            <section className="w-full bg-[#FCFFF7]">
-                <div className="max-w-[1280px] mx-auto my-[40px] sm:my-[50px] lg:my-[60px] px-[16px] sm:px-[24px] lg:px-[32px] pt-[60px] sm:pt-[70px] lg:pt-[90px] pb-[40px] sm:pb-[50px] lg:pb-[60px] border border-[#CFE2A7] rounded-[16px]">
+            <section className="w-full bg-[#FCFFF7] px-[16px] sm:px-[24px] xl:px-0">
+                <div className="max-w-[1280px] mx-auto my-[40px] sm:my-[50px] lg:my-[60px] px-[12px] sm:px-[24px] lg:px-[32px] pt-[32px] sm:pt-[70px] lg:pt-[90px] pb-[16px] sm:pb-[50px] lg:pb-[60px] border border-[#CFE2A7] rounded-[16px]">
 
 
                     {/* Section Title */}

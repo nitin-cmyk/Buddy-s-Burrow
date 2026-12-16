@@ -96,12 +96,12 @@ export default function NewsDetailPage() {
 
       <section className="w-full pb-15">
         <div className="max-w-[1280px] mx-auto px-[16px] sm:px-[24px] lg:px-[32px] pt-15">
-          <div className="border border-[#CFE2A7] rounded-[16px] sm:rounded-[20px] lg:rounded-[24px] mx-[0] sm:mx-[24px] lg:mx-[50px] p-[32px]">
+          <div className="border border-[#CFE2A7] rounded-[16px] sm:rounded-[20px] lg:rounded-[24px] mx-[0] sm:mx-[24px] lg:mx-[50px] p-[12px] sm:p-[24px] lg:p-[32px]">
 
             {/* INNER BORDER */}
-            <div className="border border-[#CFE2A7] rounded-[16px] p-8 flex flex-col">
-              <div className="max-w-[1184px] mx-auto flex flex-col gap-[40px] text-center">
-                <h2 className="font-poppins font-medium text-[42px] sm:text-[56px] lg:text-[82px] leading-[64.07px] text-[#00360C]">
+            <div className="border border-[#CFE2A7] rounded-[16px] p-5 sm:p-8 flex flex-col">
+              <div className="max-w-[1184px] mx-auto flex flex-col gap-[24px] sm:gap-[40px] text-center">
+                <h2 className="font-poppins font-medium text-[34px] sm:text-[56px] lg:text-[82px] leading-tight lg:leading-[64.07px] text-[#00360C]">
                   Donate
                 </h2>
                 <p className="font-poppins font-normal text-[16px] leading-[24px] text-left text-[#00360C] max-w-[900px] mx-auto">

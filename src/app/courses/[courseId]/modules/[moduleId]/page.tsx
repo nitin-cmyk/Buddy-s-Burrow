@@ -31,6 +31,22 @@ type Question = {
     options: Option[];
 };
 
+// One rule for passing, used both for what we save and what we show.
+const PASS_RATIO = 0.6;
+const passMarkFor = (questionCount: number) => Math.ceil(questionCount * PASS_RATIO);
+
+const shuffle = <T,>(items: T[]): T[] => {
+    const copy = [...items];
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+};
+
+const shuffleQuiz = (questions: Question[]): Question[] =>
+    shuffle(questions).map(q => ({ ...q, options: shuffle(q.options) }));
+
 export default function ModulePage() {
 
     const router = useRouter();
@@ -48,6 +64,7 @@ export default function ModulePage() {
     const [answers, setAnswers] = useState<Record<string, string>>({});
     const [submitted, setSubmitted] = useState(false);
     const [score, setScore] = useState(0);
+    const [passed, setPassed] = useState(false);
 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -83,43 +100,57 @@ export default function ModulePage() {
             if (!moduleData) return;
 
             // MODULE LOCK CHECK
-            if (uid && moduleData.order_index > 1) {
-
-                const { data: previous } = await supabase
+            // The previous module is whichever comes before this one in the
+            // course's ordered list, so gaps left by deleted modules don't matter.
+            if (uid) {
+                const { data: courseModules } = await supabase
                     .from("modules")
                     .select("id")
                     .eq("course_id", moduleData.course_id)
-                    .eq("order_index", moduleData.order_index - 1)
-                    .single();
+                    .order("order_index", { ascending: true });
 
-                const prevModuleId = previous?.id;
+                const position = courseModules?.findIndex(m => m.id === moduleId) ?? -1;
 
-                const { data: progress } = await supabase
-                    .from("user_module_progress")
-                    .select("passed")
-                    .eq("user_id", uid)
-                    .eq("module_id", prevModuleId)
-                    .maybeSingle();
+                if (position > 0) {
+                    const prevModuleId = courseModules![position - 1].id;
 
-                if (!progress || !progress.passed) {
-                    alert("Please complete the previous module first");
-                    window.history.back();
-                    return;
+                    const { data: progress } = await supabase
+                        .from("user_module_progress")
+                        .select("passed")
+                        .eq("user_id", uid)
+                        .eq("module_id", prevModuleId)
+                        .maybeSingle();
+
+                    if (!progress || !progress.passed) {
+                        alert("Please complete the previous module first");
+                        window.history.back();
+                        return;
+                    }
                 }
             }
             // CHECK CURRENT MODULE PROGRESS
+            // select("*") so this keeps working whether or not the
+            // `answers` column has been added yet.
+            let alreadyPassed = false;
+
             if (uid) {
                 const { data: currentProgress } = await supabase
                     .from("user_module_progress")
-                    .select("score, passed")
+                    .select("*")
                     .eq("user_id", uid)
                     .eq("module_id", moduleId)
                     .maybeSingle();
 
                 if (currentProgress?.passed === true) {
+                    alreadyPassed = true;
                     setModuleCompleted(true);
                     setSubmitted(true);
+                    setPassed(true);
                     setScore(currentProgress.score);
+                    // Restore the learner's saved choices
+                    if (currentProgress.answers && typeof currentProgress.answers === "object") {
+                        setAnswers(currentProgress.answers as Record<string, string>);
+                    }
                 }
             }
 
@@ -156,7 +187,8 @@ export default function ModulePage() {
                 options: q.question_options
             })) || [];
 
-            setQuestions(formatted);
+            // Completed modules keep a stable order; open quizzes are shuffled
+            setQuestions(alreadyPassed ? formatted : shuffleQuiz(formatted));
 
         } catch (err) {
             console.error(err);
@@ -166,8 +198,11 @@ export default function ModulePage() {
         }
     };
 
+    // Options are locked while saving, after submitting, and on completed modules
+    const quizLocked = submitted || moduleCompleted || saving;
+
     const selectAnswer = (questionId: string, optionId: string) => {
-        if (submitted) return;
+        if (quizLocked) return;
 
         setAnswers(prev => ({
             ...prev,
@@ -204,35 +239,68 @@ export default function ModulePage() {
             }
         });
 
-        setScore(correct);
-        setSubmitted(true);
-
-        const passingScore = Math.ceil(questions.length * 0.6);
-        const passed = correct >= passingScore;
+        // A module with no questions is completed by reading it.
+        const passed = correct >= passMarkFor(questions.length);
 
         try {
-            // Save module progress
-            const { error } = await supabase
+            // Never overwrite a module that is already passed (e.g. from
+            // another tab that was opened before it was completed).
+            const { data: existing, error: existingError } = await supabase
                 .from("user_module_progress")
-                .upsert(
-                    {
-                        user_id: userId,
-                        course_id: courseId,
-                        module_id: moduleId,
-                        score: correct,
-                        passed: passed,
-                        completed_at: passed
-                            ? new Date().toISOString()
-                            : null,
-                    },
-                    {
-                        onConflict: "user_id,module_id",
-                    }
+                .select("*")
+                .eq("user_id", userId)
+                .eq("module_id", moduleId)
+                .maybeSingle();
+
+            if (existingError) throw existingError;
+
+            if (existing?.passed === true) {
+                setModuleCompleted(true);
+                setSubmitted(true);
+                setPassed(true);
+                setScore(existing.score);
+                setAnswers(
+                    existing.answers && typeof existing.answers === "object"
+                        ? (existing.answers as Record<string, string>)
+                        : {}
                 );
+                alert("You have already completed this module.");
+                return;
+            }
+
+            const row = {
+                user_id: userId,
+                course_id: courseId,
+                module_id: moduleId,
+                score: correct,
+                passed: passed,
+                completed_at: passed
+                    ? new Date().toISOString()
+                    : null,
+            };
+
+            // Save module progress, including the chosen answers
+            let { error } = await supabase
+                .from("user_module_progress")
+                .upsert({ ...row, answers }, { onConflict: "user_id,module_id" });
+
+            // If the `answers` column hasn't been added yet, save without it
+            if (error && (error.code === "42703" || error.code === "PGRST204")) {
+                console.warn("user_module_progress.answers column missing — saving without answers");
+                ({ error } = await supabase
+                    .from("user_module_progress")
+                    .upsert(row, { onConflict: "user_id,module_id" }));
+            }
 
             if (error) {
                 throw error;
             }
+
+            // Only show results once they are actually saved
+            setScore(correct);
+            setPassed(passed);
+            setSubmitted(true);
+            if (passed) setModuleCompleted(true);
 
             // Only check course completion if this module was passed
             if (passed) {
@@ -253,64 +321,101 @@ export default function ModulePage() {
 
         try {
 
-            const { data: modules } = await supabase
+            const { data: modules, error: modulesError } = await supabase
                 .from("modules")
                 .select("id")
                 .eq("course_id", courseId);
 
-            const totalModules = modules?.length || 0;
+            if (modulesError) throw modulesError;
 
-            const { data: completed } = await supabase
+            const { data: completed, error: completedError } = await supabase
                 .from("user_module_progress")
                 .select("module_id")
                 .eq("user_id", userId)
                 .eq("course_id", courseId)
                 .eq("passed", true);
 
-            const completedCount = completed?.length || 0;
+            if (completedError) throw completedError;
 
-            if (completedCount === totalModules) {
+            // Every module that exists now must be passed. Progress on
+            // modules that were later deleted is ignored.
+            const passedIds = new Set((completed || []).map(c => c.module_id));
+            const allPassed =
+                (modules?.length || 0) > 0 &&
+                modules!.every(m => passedIds.has(m.id));
 
-                setCourseCompleted(true); // 👈 important
+            if (!allPassed) return;
 
-                await supabase
+            // Insert once, or update the existing row — never duplicate it.
+            const { data: existing, error: existingError } = await supabase
+                .from("user_course_progress")
+                .select("course_id")
+                .eq("user_id", userId)
+                .eq("course_id", courseId)
+                .maybeSingle();
+
+            if (existingError) throw existingError;
+
+            const { error: saveError } = existing
+                ? await supabase
                     .from("user_course_progress")
-                    .upsert({
+                    .update({ completed: true, completed_at: new Date().toISOString() })
+                    .eq("user_id", userId)
+                    .eq("course_id", courseId)
+                : await supabase
+                    .from("user_course_progress")
+                    .insert({
                         user_id: userId,
                         course_id: courseId,
                         completed: true,
-                        completed_at: new Date()
+                        completed_at: new Date().toISOString(),
                     });
 
-            }
+            if (saveError) throw saveError;
+
+            setCourseCompleted(true);
 
         } catch (err) {
             console.error("Course completion check failed", err);
         }
     };
 
+    const retryQuiz = () => {
+        setSubmitted(false);
+        setAnswers({});
+        setScore(0);
+        setPassed(false);
+        // New order for questions and options on every attempt
+        setQuestions(prev => shuffleQuiz(prev));
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
     if (loading) return <div className="p-10">Loading...</div>;
     if (!module) return <div className="p-10">Module not found</div>;
+
+    const questionCount = questions.length;
+    const passMark = passMarkFor(questionCount);
+    const questionWord = questionCount === 1 ? "question" : "questions";
 
     return (
         <main className="w-full bg-[#FCFFF7]">
 
             {/* ================= TITLE ================= */}
-            <section className="max-w-[1100px] mx-auto px-2 pt-28 pb-6">
+            <section className="max-w-[1100px] mx-auto px-4 sm:px-6 pt-28 pb-6">
                 <h1 className="text-[28px] lg:text-[42px] font-medium text-[#455F0F] leading-tight">
                     {module.title}
                 </h1>
             </section>
 
             {/* ================= TOPICS ================= */}
-            <section className="max-w-[1100px] mx-auto px-2 py-8 space-y-16">
+            <section className="max-w-[1100px] mx-auto px-4 sm:px-6 py-8 space-y-12 sm:space-y-16">
 
                 {topics.map((topic, index) => (
                     <div key={topic.id} className="space-y-5">
 
                         {/* IMAGE */}
                         {topic.thumbnail_url && (
-                            <div className="w-full h-[280px] sm:h-[380px] lg:h-[460px] relative rounded-[14px] overflow-hidden shadow-sm">
+                            <div className="w-full h-[220px] sm:h-[380px] lg:h-[460px] relative rounded-[14px] overflow-hidden shadow-sm">
                                 <Image
                                     src={topic.thumbnail_url}
                                     alt={topic.title}
@@ -322,14 +427,14 @@ export default function ModulePage() {
                         )}
 
                         {/* TEXT */}
-                        <div className="space-y-3 mt-10">
+                        <div className="space-y-3 mt-6 sm:mt-10">
 
-                            <h2 className="text-[42px] font-medium text-[#002E0B]">
+                            <h2 className="text-[26px] sm:text-[34px] lg:text-[42px] leading-tight font-medium text-[#002E0B]">
                                 {topic.title}
                             </h2>
 
                             {topic.content && (
-                                <p className="text-[#00360C] leading-[1.85] whitespace-pre-line text-[22px]">
+                                <p className="text-[#00360C] leading-[1.7] sm:leading-[1.85] whitespace-pre-line text-[17px] sm:text-[20px] lg:text-[22px]">
                                     {topic.content}
                                 </p>
                             )}
@@ -347,13 +452,14 @@ export default function ModulePage() {
             </section>
 
             {/* ================= QUIZ CTA ================= */}
-            <section className="max-w-[1100px] mx-auto px-2 py-12 border-b-[1px] border-[#CFE2A7]">
+            {questionCount > 0 && (
+            <section className="max-w-[1100px] mx-auto px-4 sm:px-6 py-12 border-b-[1px] border-[#CFE2A7]">
 
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
 
                     {/* LEFT TEXT */}
                     <h3 className="text-[18px] lg:text-[25px] font-medium text-[#002E0B] leading-tight">
-                        Answer 5 short questions to complete this module.
+                        Answer {questionCount} short {questionWord} to complete this module.
                     </h3>
 
                     {/* RIGHT CARD */}
@@ -396,18 +502,19 @@ export default function ModulePage() {
                 </div>
 
             </section>
+            )}
 
             {/* ================= QUIZ ================= */}
             {questions.length > 0 && (
-                <section id="quiz-section" className="bg-[#005715] mt-24 py-20">
+                <section id="quiz-section" className="bg-[#005715] mt-16 sm:mt-24 py-10 sm:py-20">
 
                     <div className="max-w-[1100px] mx-auto px-4">
 
                         {/* OUTER BORDER */}
-                        <div className="border border-[#CFE2A7] rounded-[24px] p-4 sm:p-8">
+                        <div className="border border-[#CFE2A7] rounded-[24px] p-2 sm:p-8">
 
                             {/* INNER BORDER */}
-                            <div className="border border-[#90B73B] rounded-[12px] p-6 sm:p-10 text-white">
+                            <div className="border border-[#90B73B] rounded-[12px] p-4 sm:p-10 text-white">
 
                                 {/* HEADER */}
                                 <h2 className="text-[32px] sm:text-[60px] font-medium text-center mb-6">
@@ -416,11 +523,11 @@ export default function ModulePage() {
 
                                 {/* HOW IT WORKS */}
                                 <div className="mb-8">
-                                    <h3 className="text-[48px] font-medium mb-4">How this works :</h3>
+                                    <h3 className="text-[26px] sm:text-[40px] lg:text-[48px] font-medium mb-4">How this works :</h3>
 
-                                    <ul className="space-y-4 text-white text-[22px]">
-                                        <li>• You’ll answer 5 fill-in-the-blank questions based on this module.</li>
-                                        <li>• You need to answer at least 3 questions correctly to pass this module.</li>
+                                    <ul className="space-y-4 text-white text-[16px] sm:text-[20px] lg:text-[22px]">
+                                        <li>• You’ll answer {questionCount} multiple-choice {questionWord} based on this module.</li>
+                                        <li>• You need to answer at least {passMark} {passMark === 1 ? "question" : "questions"} correctly to pass this module.</li>
                                         <li>• All questions are based on what you’ve just learned in this module.</li>
                                     </ul>
                                 </div>
@@ -431,11 +538,11 @@ export default function ModulePage() {
                                 {questions.map((q, i) => (
                                     <div key={q.id} className="mb-12">
 
-                                        <p className="text-white text-[28px] font-medium mb-2">
+                                        <p className="text-white text-[22px] sm:text-[28px] font-medium mb-2">
                                             Question {i + 1}
                                         </p>
 
-                                        <p className="mb-5 text-white text-[22px] leading-relaxed">
+                                        <p className="mb-5 text-white text-[18px] sm:text-[22px] leading-relaxed">
                                             {q.question_text}
                                         </p>
 
@@ -449,12 +556,15 @@ export default function ModulePage() {
                                                     <div
                                                         key={option.id}
                                                         onClick={() => selectAnswer(q.id, option.id)}
-                                                        className="flex items-center gap-3 cursor-pointer group"
+                                                        role="radio"
+                                                        aria-checked={selected}
+                                                        aria-disabled={quizLocked}
+                                                        className={`flex items-start gap-3 group ${quizLocked ? "cursor-not-allowed" : "cursor-pointer"} ${quizLocked && !selected ? "opacity-60" : ""}`}
                                                     >
 
                                                         {/* RADIO */}
                                                         <div
-                                                            className={`w-[16px] h-[16px] rounded-full border flex items-center justify-center transition
+                                                            className={`w-[16px] h-[16px] mt-[4px] shrink-0 rounded-full border flex items-center justify-center transition
             ${selected ? "border-white" : "border-white/60"}
           `}
                                                         >
@@ -466,7 +576,7 @@ export default function ModulePage() {
                                                         {/* TEXT */}
                                                         <span
                                                             className={`text-[16px] transition
-            ${selected ? "underline text-white" : "text-white/90 group-hover:text-white"}
+            ${selected ? "underline text-white" : quizLocked ? "text-white/90" : "text-white/90 group-hover:text-white"}
           `}
                                                         >
                                                             {option.option_text}
@@ -495,23 +605,23 @@ export default function ModulePage() {
 
 
             {/* ================= SUBMIT CARD ================= */}
-            {questions.length > 0 && !submitted && !moduleCompleted && (
+            {!submitted && !moduleCompleted && (
 
                 <section className="max-w-[1100px] mx-auto px-4 py-14 border-b border-[#CFE2A7] flex justify-center">
 
                     <button
                         onClick={submitQuiz}
                         disabled={saving}
-                        className="flex items-stretch border border-[#005715] rounded-[10px] overflow-hidden hover:shadow-md transition"
+                        className="flex items-stretch border border-[#005715] rounded-[10px] overflow-hidden hover:shadow-md transition disabled:opacity-60"
                     >
 
                         {/* TEXT */}
                         <div className="px-8 py-7 bg-[#FCFFF7] text-left">
                             <p className="text-[#00360C] font-semibold text-[18px] leading-tight">
-                                Submit
+                                {saving ? "Saving..." : questionCount > 0 ? "Submit" : "Mark Module"}
                             </p>
                             <p className="text-[#00360C] font-semibold text-[18px] leading-tight">
-                                Answers
+                                {saving ? "" : questionCount > 0 ? "Answers" : "as Complete"}
                             </p>
                         </div>
 
@@ -541,74 +651,95 @@ export default function ModulePage() {
             {submitted && (
                 <section className="max-w-[1100px] mx-auto px-4 py-16">
 
-                    {/* TITLE */}
-                    <h3 className="text-[24px] font-semibold text-[#33470B] mb-8">
-                        Answers :
-                    </h3>
+                    {questionCount > 0 && (
+                        <>
+                            {/* TITLE */}
+                            <h3 className="text-[24px] font-semibold text-[#33470B] mb-8">
+                                Answers :
+                            </h3>
 
-                    {/* SCORE + STATUS */}
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-10 gap-3">
-                        <p className="text-[#33470B] text-[15px]">
-                            You answered <span className="font-semibold">{score}</span> out of{" "}
-                            <span className="font-semibold">{questions.length}</span> questions correctly
-                        </p>
+                            {/* SCORE + STATUS */}
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-10 gap-3">
+                                <p className="text-[#33470B] text-[15px]">
+                                    You answered <span className="font-semibold">{score}</span> out of{" "}
+                                    <span className="font-semibold">{questionCount}</span> {questionWord} correctly
+                                </p>
 
-                        <p className="text-[#33470B] font-medium flex items-center gap-2">
-                            Status :
-                            <span className={`font-semibold ${score >= 3 ? "text-green-700" : "text-[#C89100]"}`}>
-                                {score >= 3 ? "Module Completed" : "Not Passed"}
-                            </span>
+                                <p className="text-[#33470B] font-medium flex items-center gap-2">
+                                    Status :
+                                    <span className={`font-semibold ${passed ? "text-green-700" : "text-[#C89100]"}`}>
+                                        {passed ? "Module Completed" : "Not Passed"}
+                                    </span>
 
-                            <span className={score >= 3 ? "text-green-600" : "text-[#C89100]"}>
-                                {score >= 3 ? "✔" : "⚠"}
-                            </span>
-                        </p>
-                    </div>
+                                    <span className={passed ? "text-green-600" : "text-[#C89100]"}>
+                                        {passed ? "✔" : "⚠"}
+                                    </span>
+                                </p>
+                            </div>
 
-                    {/* QUESTION REVIEW */}
-                    <div className="space-y-10">
+                            {/* QUESTION REVIEW */}
+                            <div className="space-y-10">
 
-                        {questions.map((q, i) => {
+                                {questions.map((q, i) => {
 
-                            const correctOption = q.options.find(o => o.is_correct);
-                            const selectedOption = q.options.find(o => o.id === answers[q.id]);
-                            const isCorrect = selectedOption?.id === correctOption?.id;
+                                    const correctOption = q.options.find(o => o.is_correct);
+                                    const selectedOption = q.options.find(o => o.id === answers[q.id]);
+                                    const isCorrect = selectedOption?.id === correctOption?.id;
 
-                            return (
-                                <div key={q.id} className="border-b border-[#E6EAD8] pb-8">
+                                    return (
+                                        <div key={q.id} className="border-b border-[#E6EAD8] pb-8">
 
-                                    {/* QUESTION */}
-                                    <p className="text-[#33470B] font-medium mb-3">
-                                        Q{i + 1}. {q.question_text}
-                                    </p>
+                                            {/* QUESTION */}
+                                            <p className="text-[#33470B] font-medium mb-3">
+                                                Q{i + 1}. {q.question_text}
+                                            </p>
 
-                                    {/* CORRECT ANSWER */}
-                                    <div className="flex items-start gap-2 text-[#33470B] text-[14px] mb-1">
-                                        <span className="text-green-600 mt-[2px]">✔</span>
-                                        <span>
-                                            Correct Answer :{" "}
-                                            <span className="font-medium">{correctOption?.option_text}</span>
-                                        </span>
-                                    </div>
+                                            {passed ? (
+                                                <>
+                                                    {/* CORRECT ANSWER — only revealed once the module is passed */}
+                                                    <div className="flex items-start gap-2 text-[#33470B] text-[14px] mb-1">
+                                                        <span className="text-green-600 mt-[2px]">✔</span>
+                                                        <span>
+                                                            Correct Answer :{" "}
+                                                            <span className="font-medium">{correctOption?.option_text}</span>
+                                                        </span>
+                                                    </div>
 
-                                    {/* USER ANSWER IF WRONG */}
-                                    {!isCorrect && selectedOption && (
-                                        <div className="flex items-start gap-2 text-red-600 text-[14px]">
-                                            <span className="mt-[2px]">✖</span>
-                                            <span>
-                                                Your Answer :{" "}
-                                                <span className="italic">{selectedOption.option_text}</span>
-                                            </span>
+                                                    {/* USER ANSWER IF WRONG */}
+                                                    {!isCorrect && selectedOption && (
+                                                        <div className="flex items-start gap-2 text-red-600 text-[14px]">
+                                                            <span className="mt-[2px]">✖</span>
+                                                            <span>
+                                                                Your Answer :{" "}
+                                                                <span className="italic">{selectedOption.option_text}</span>
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                </>
+                                            ) : (
+                                                /* NOT PASSED — show only whether each answer was right */
+                                                selectedOption && (
+                                                    <div className={`flex items-start gap-2 text-[14px] ${isCorrect ? "text-green-700" : "text-red-600"}`}>
+                                                        <span className="mt-[2px]">{isCorrect ? "✔" : "✖"}</span>
+                                                        <span>
+                                                            Your Answer :{" "}
+                                                            <span className="italic">{selectedOption.option_text}</span>
+                                                            {" — "}
+                                                            {isCorrect ? "Correct" : "Incorrect"}
+                                                        </span>
+                                                    </div>
+                                                )
+                                            )}
+
                                         </div>
-                                    )}
+                                    );
+                                })}
 
-                                </div>
-                            );
-                        })}
+                            </div>
+                        </>
+                    )}
 
-                    </div>
-
-                    {submitted && score < 3 && (
+                    {!passed && (
                         <section className="max-w-[1100px] mx-auto px-4 py-10 border-b border-[#E6C76A]">
 
                             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
@@ -620,19 +751,15 @@ export default function ModulePage() {
                                     </h3>
 
                                     <p className="text-[#C89100] max-w-[700px]">
-                                        You need a few more correct answers to pass this module. Take a moment to review
-                                        the content and attempt the knowledge check again with a fresh set of questions.
+                                        You need at least {passMark} correct {passMark === 1 ? "answer" : "answers"} to pass this module.
+                                        Take a moment to review the content, then try the knowledge check again —
+                                        the questions and answers will appear in a new order.
                                     </p>
                                 </div>
 
                                 {/* BUTTON */}
                                 <button
-                                    onClick={() => {
-                                        setSubmitted(false);
-                                        setAnswers({});
-                                        setScore(0);
-                                        window.scrollTo({ top: 0, behavior: "smooth" });
-                                    }}
+                                    onClick={retryQuiz}
                                     className="flex items-stretch border border-[#C89100] rounded-[10px] overflow-hidden hover:shadow-md transition"
                                 >
 
@@ -672,25 +799,33 @@ export default function ModulePage() {
                     )}
 
                     {/* SUCCESS MESSAGE */}
-                    {score >= 3 && courseCompleted && (
-                        <>
-                            <p className="text-green-700 font-semibold mb-2 mt-10">
+                    {passed && courseCompleted && (
+                        <div className="mb-2 mt-10">
+                            <p className="text-green-700 font-semibold">
                                 Congratulations! Course Completed Successfully 🎉
                             </p>
-
-                            <p className="text-[#33470B] text-[14px]">
-                                Your course certificate is now available to download.
+                            <p className="text-[#33470B] mt-2">
+                                Your certificate is ready —{" "}
+                                <a
+                                    href={`/api/certificates/${courseId}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="font-semibold underline underline-offset-4 text-[#005715]"
+                                >
+                                    view certificate
+                                </a>
+                                {" "}(you&apos;ll also find it on your profile).
                             </p>
-                        </>
+                        </div>
                     )}
 
-                    {score >= 3 && !courseCompleted && (
+                    {passed && !courseCompleted && (
                         <p className="text-green-700 font-semibold mb-2 mt-10">
                             Congratulations! Module Completed Successfully 🎉
                         </p>
                     )}
 
-                    {score >= 3 && !courseCompleted && (
+                    {passed && (
                         <section className="max-w-[1100px] mx-auto px-4 py-10 flex justify-center">
 
                             <button

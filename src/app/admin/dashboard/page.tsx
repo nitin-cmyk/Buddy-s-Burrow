@@ -1,99 +1,96 @@
 "use client";
 
-import { useState } from "react";
-import { BookOpen, Leaf, Globe, DollarSign, SlidersHorizontal, ChevronDown } from "lucide-react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { BookOpen, Leaf, Globe, DollarSign } from "lucide-react";
 import DonutChart from "../components/DonutChart";
 import BarChart from "../components/BarChart";
+import { supabase } from "@/lib/supabaseClient";
+import { DonationRow, fetchDonations, formatMoney, lastMonthsTotals, totalsByType } from "../lib/donations";
+
+type Counts = { courses: number | null; events: number | null; blogs: number | null };
+
+// Today's date as YYYY-MM-DD in local time (events store a date)
+const todayLocal = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 
 export default function AdminDashboard() {
+    const [counts, setCounts] = useState<Counts>({ courses: null, events: null, blogs: null });
+    const [donations, setDonations] = useState<DonationRow[] | null>(null);
+    const [error, setError] = useState("");
 
-    const donations = Array(7).fill({
-        name: "Donor Name",
-        id: "54345345353543",
-        date: "01-01-2026",
-        type: "Monthly Autopay",
-        amount: "$ 50",
-        status: "Success"
-    });
+    useEffect(() => {
+        const load = async () => {
+            const [courses, events, blogs] = await Promise.all([
+                supabase.from("courses").select("id", { count: "exact", head: true }).eq("status", "published"),
+                supabase.from("events").select("id", { count: "exact", head: true }).gte("event_date", todayLocal()),
+                supabase.from("news_recaps").select("id", { count: "exact", head: true }),
+            ]);
+
+            for (const r of [courses, events, blogs]) {
+                if (r.error) console.error("Dashboard count failed:", r.error);
+            }
+
+            setCounts({
+                courses: courses.count ?? null,
+                events: events.count ?? null,
+                blogs: blogs.count ?? null,
+            });
+        };
+
+        load();
+
+        fetchDonations()
+            .then(setDonations)
+            .catch((err) => {
+                console.error("Failed to load donations:", err);
+                setError("Couldn't load donation figures.");
+                setDonations([]);
+            });
+    }, []);
+
+    const totals = donations ? totalsByType(donations) : null;
+    const show = (n: number | null) => (n === null ? "–" : String(n));
 
     return (
         <div className="min-h-screen bg-[#FEFFFD]">
-            {/* MAIN */}
             <main>
-                {/* CONTENT */}
-                <div className="p-4">
+                <div className="lg:p-4">
 
-                    <h1 className="text-[25px] font-medium text-[#455F0F] mb-6">Dashboard</h1>
+                    <h1 className="text-[22px] sm:text-[25px] font-medium text-[#455F0F] mb-4 sm:mb-6">Dashboard</h1>
 
                     {/* STAT CARDS */}
-                    <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-6 mb-6 sm:mb-8">
 
-                        <Stat icon={<BookOpen size={24} />} value="4" label="Courses" sub="Active Courses" />
-                        <Stat icon={<Leaf size={24} />} value="0" label="Events" sub="Active Upcoming events" />
-                        <Stat icon={<Globe size={24} />} value="12" label="Blogs" sub="News & Recaps posted" />
-                        <Stat icon={<DollarSign size={24} />} value="2563" label="Dollars" sub="Total Donations received" />
+                        <Stat icon={<BookOpen size={24} />} value={show(counts.courses)} label="Courses" sub="Published courses" href="/admin/courses" />
+                        <Stat icon={<Leaf size={24} />} value={show(counts.events)} label="Events" sub="Upcoming events" href="/admin/events" />
+                        <Stat icon={<Globe size={24} />} value={show(counts.blogs)} label="Blogs" sub="News & Recaps posted" href="/admin/news&recaps" />
+                        <Stat
+                            icon={<DollarSign size={24} />}
+                            value={totals ? formatMoney(totals.total) : "–"}
+                            label=""
+                            sub="Total donations received"
+                            href="/admin/donations"
+                        />
 
                     </div>
 
-                    {/* DONATION TABLE */}
-                    {/* <div className="bg-white rounded-xl p-6 shadow-sm">
+                    {error && <p role="alert" className="mb-4 text-red-600">{error}</p>}
 
-                        <div className="flex justify-between items-center mb-4">
-                            <h2 className="text-[25px] font-semibold text-[#455F0F]">Donations List</h2>
-
-                            <FilterDropdown />
-
-                        </div> */}
-
-                    {/* <div className="overflow-auto border border-[#D9D9D9] rounded-[12px]">
-
-                            <table className="w-full border-collapse"> */}
-
-                    {/* HEADER */}
-                    {/* <thead className="text-[#00360C] text-[16px]">
-                                    <tr>
-                                        <th className="px-4 py-4 border-r border-b border-[#D9D9D9] text-left font-medium">Donor Name</th>
-                                        <th className="px-4 py-4 border-r border-b border-[#D9D9D9] text-left font-medium">Transaction ID</th>
-                                        <th className="px-4 py-4 border-r border-b border-[#D9D9D9] text-left font-medium">Date</th>
-                                        <th className="px-4 py-4 border-r border-b border-[#D9D9D9] text-left font-medium">Type</th>
-                                        <th className="px-4 py-4 border-r border-b border-[#D9D9D9] text-left font-medium">Amount ($)</th>
-                                        <th className="px-4 py-4 border-b border-[#D9D9D9] text-left font-medium">Status</th>
-                                    </tr>
-                                </thead> */}
-
-                    {/* BODY */}
-                    {/* <tbody>
-                                    {donations.map((d, i) => (
-                                        <tr key={i} className="text-[#00360C] text-[14px]">
-                                            <td className="px-4 py-4 border-r border-b border-[#D9D9D9]">{d.name}</td>
-                                            <td className="px-4 py-4 border-r border-b border-[#D9D9D9]">{d.id}</td>
-                                            <td className="px-4 py-4 border-r border-b border-[#D9D9D9]">{d.date}</td>
-                                            <td className="px-4 py-4 border-r border-b border-[#D9D9D9]">{d.type}</td>
-                                            <td className="px-4 py-4 border-r border-b border-[#D9D9D9] font-medium">{d.amount}</td>
-
-                                            <td className="px-6 py-4 border-b border-[#D9D9D9]">
-                                                <span className={`px-5 py-1.5 rounded-[4px] text-[12px] font-medium ${d.status === "Success"
-                                                    ? "bg-[#90B73B] text-white"
-                                                    : "border border-red-500 text-red-500"
-                                                    }`}>
-                                                    {d.status}
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody> */}
-
-                    {/* </table>
-                        </div>
-                    </div> */}
-                    <div className="bg-white rounded-2xl p-6 shadow-md">
-                        <h2 className="text-green-800 font-semibold text-lg">
+                    <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-md">
+                        <h2 className="text-green-800 font-semibold text-lg mb-4">
                             Revenue Distribution
                         </h2>
-                        <div className="flex flex-row justify-between">
-                            <DonutChart />
-                            <BarChart />
-                        </div>
+                        {donations === null ? (
+                            <p className="text-gray-500 py-10 text-center">Loading donation figures…</p>
+                        ) : (
+                            <div className="flex flex-col xl:flex-row justify-around items-center gap-8">
+                                <DonutChart monthly={totals!.monthly} oneTime={totals!.oneTime} />
+                                <BarChart data={lastMonthsTotals(donations, 6)} />
+                            </div>
+                        )}
                     </div>
                 </div>
             </main>
@@ -101,95 +98,36 @@ export default function AdminDashboard() {
     );
 }
 
-//
-// COMPONENTS
-//
-
-function SideItem({ label, active }: any) {
+function Stat({ icon, value, label, sub, href }: { icon: React.ReactNode; value: string; label: string; sub: string; href: string }) {
     return (
-        <div className={`px-4 py-2 rounded-lg cursor-pointer ${active ? "bg-[#4B6F12] text-white" : "hover:bg-gray-100"}`}>
-            {label}
-        </div>
-    );
-}
-
-function Stat({ icon, value, label, sub }: any) {
-    return (
-        <div className="bg-white rounded-[16px] p-6 shadow-[1px_1px_2px_0px_#0000001A,-1px_-1px_2px_0px_#0000001A] relative">
+        <Link href={href} className="block min-w-0 bg-white rounded-[16px] p-4 sm:p-6 shadow-[1px_1px_2px_0px_#0000001A,-1px_-1px_2px_0px_#0000001A] relative hover:shadow-md transition">
 
             {/* ICON TOP RIGHT */}
-            <div className="absolute top-5 right-5 text-[#455F0F]">
+            <div className="absolute top-3 right-3 sm:top-5 sm:right-5 text-[#455F0F] [&>svg]:w-5 [&>svg]:h-5 sm:[&>svg]:w-6 sm:[&>svg]:h-6">
                 {icon}
             </div>
 
             {/* VALUE + LABEL */}
-            <div className="flex items-end gap-3 mt-4">
-                <span className="text-[42px] font-medium text-[#455F0F] leading-none">
+            <div className="flex flex-wrap items-end gap-x-3 gap-y-1 mt-4 pr-6 sm:pr-0">
+                <span className="text-[30px] sm:text-[42px] font-medium text-[#455F0F] leading-none break-all">
                     {value}
                 </span>
 
-                <span className="text-[18px] text-[#00360C]">
-                    {label}
-                </span>
+                {label && (
+                    <span className="text-[15px] sm:text-[18px] text-[#00360C]">
+                        {label}
+                    </span>
+                )}
             </div>
 
             {/* DIVIDER */}
-            <div className="border-t-[0.5px] border-[#D9D9D9] my-5"></div>
+            <div className="border-t-[0.5px] border-[#D9D9D9] my-3 sm:my-5"></div>
 
             {/* SUBTEXT */}
-            <p className="text-[14px] text-[#00360C]">
+            <p className="text-[12px] sm:text-[14px] text-[#00360C]">
                 {sub}
             </p>
 
-        </div>
+        </Link>
     );
 }
-
-function FilterDropdown() {
-    const [open, setOpen] = useState(false);
-    const [selected, setSelected] = useState("Filters");
-
-    const options = [
-        "Last week",
-        "Last 30 Days",
-        "Monthly AutoPay's"
-    ];
-
-    return (
-        <div className="relative inline-block">
-
-            {/* BUTTON */}
-            <button
-                onClick={() => setOpen(!open)}
-                className="flex items-center gap-2 text-[#3C5E0E] font-medium"
-            >
-                <SlidersHorizontal size={18} />
-                {selected}
-                <ChevronDown size={16} />
-            </button>
-
-            {/* DROPDOWN */}
-            {open && (
-                <div className="absolute left-1/2 -translate-x-1/2 mt-3 w-35 bg-white rounded-[8px] shadow-[1px_1px_5px_0px_#00000040] overflow-hidden z-50">
-
-                    {options.map((opt, i) => (
-                        <div
-                            key={i}
-                            onClick={() => {
-                                setSelected(opt);
-                                setOpen(false);
-                            }}
-                            className={`py-4 text-center cursor-pointer text-[#3C5E0E] text-[12px] hover:bg-[#F6FBE9] ${i !== options.length - 1 ? "border-b border-[#E3E3E3]" : ""
-                                }`}
-                        >
-                            {opt}
-                        </div>
-                    ))}
-
-                </div>
-            )}
-        </div>
-    );
-}
-
-

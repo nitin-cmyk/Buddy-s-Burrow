@@ -4,6 +4,7 @@ import { Pencil, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { findEventCategory } from "@/lib/eventCategories";
 
 type Event = {
   id: string;
@@ -21,13 +22,6 @@ export default function EventsPage() {
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // CATEGORY CONFIG (single source of truth)
-  const categories = [
-    { value: "Clean-Up Drives", label: "Clean-Up Drives", icon: "/cleanupdrive.svg" },
-    { value: "Eco Workshops", label: "Eco Workshops", icon: "/ecoworkshop.svg" },
-    { value: "School Campaigns", label: "School Campaigns", icon: "/schoolcampaign.svg" },
-    { value: "Nature walks", label: "Nature walks", icon: "/naturewalk.svg" },
-  ];
 
   useEffect(() => {
     fetchEvents();
@@ -78,7 +72,7 @@ export default function EventsPage() {
         {events.map(event => {
 
           // Find matching category config
-          const category = categories.find(c => c.value === event.category);
+          const category = findEventCategory(event.category);
 
           return (
             <div

@@ -319,6 +319,10 @@ export default function ModuleAddEdit() {
 
         setLoading(true);
 
+        // Pictures the module had before this save. Any that are no longer
+        // used are deleted only AFTER everything has saved successfully.
+        let previousImageUrls: string[] = [];
+
         try {
 
             let currentModuleId: string;
@@ -354,25 +358,18 @@ export default function ModuleAddEdit() {
 
                 if (updateError) throw updateError;
 
-                // delete topics
-                // ================= DELETE OLD TOPIC IMAGES =================
-                const { data: oldTopics } = await supabase
+                // ================= REMEMBER OLD TOPIC IMAGES =================
+                // Don't delete them here — unchanged topics still use them.
+                const { data: oldTopics, error: oldTopicsError } = await supabase
                     .from("topics")
                     .select("thumbnail_url")
                     .eq("module_id", currentModuleId);
 
-                if (oldTopics?.length) {
+                if (oldTopicsError) throw oldTopicsError;
 
-                    const paths = oldTopics
-                        .map(t => getStoragePathFromUrl(t.thumbnail_url))
-                        .filter(Boolean) as string[];
-
-                    if (paths.length) {
-                        await supabase.storage
-                            .from("course-assets")
-                            .remove(paths);
-                    }
-                }
+                previousImageUrls = (oldTopics || [])
+                    .map(t => t.thumbnail_url)
+                    .filter(Boolean) as string[];
 
                 // ================= DELETE TOPICS =================
                 const { error: delTopicsError } = await supabase
@@ -411,6 +408,8 @@ export default function ModuleAddEdit() {
             }
 
             // ================= INSERT TOPICS =================
+            const keptImageUrls = new Set<string>();
+
             for (let i = 0; i < validTopics.length; i++) {
 
                 const topic = validTopics[i];
@@ -435,6 +434,8 @@ export default function ModuleAddEdit() {
 
                     thumbnailUrl = data.publicUrl;
                 }
+
+                if (thumbnailUrl) keptImageUrls.add(thumbnailUrl);
 
                 const { error } = await supabase
                     .from("topics")
@@ -495,6 +496,23 @@ export default function ModuleAddEdit() {
                 }
             }
 
+            // ================= CLEAN UP UNUSED IMAGES =================
+            // Everything saved — now remove only pictures that were replaced
+            // or whose topic was removed.
+            const unusedPaths = previousImageUrls
+                .filter(url => !keptImageUrls.has(url))
+                .map(url => getStoragePathFromUrl(url))
+                .filter(Boolean) as string[];
+
+            if (unusedPaths.length) {
+                const { error: cleanupError } = await supabase.storage
+                    .from("course-assets")
+                    .remove(unusedPaths);
+
+                // Not fatal: the module saved fine, only leftover files remain
+                if (cleanupError) console.warn("Image cleanup failed", cleanupError);
+            }
+
 
             // ✅ navigate
             router.push(`/admin/courses/${courseId}`);
@@ -522,32 +540,30 @@ export default function ModuleAddEdit() {
 
             setLoading(true);
 
-            // 🧹 fetch topic images
+            // 🧹 remember topic images before the rows are gone
             const { data: topicsData } = await supabase
                 .from("topics")
                 .select("thumbnail_url")
                 .eq("module_id", moduleId);
 
-            if (topicsData?.length) {
-
-                const paths = topicsData
-                    .map(t => getStoragePathFromUrl(t.thumbnail_url))
-                    .filter(Boolean) as string[];
-
-                if (paths.length) {
-                    await supabase.storage
-                        .from("course-assets")
-                        .remove(paths);
-                }
-            }
-
-            // 🗑 delete module (cascade deletes topics/questions)
+            // 🗑 delete module first (cascade deletes topics/questions)
             const { error } = await supabase
                 .from("modules")
                 .delete()
                 .eq("id", moduleId);
 
             if (error) throw error;
+
+            // only now remove its images, so a failed delete leaves them intact
+            const paths = (topicsData || [])
+                .map(t => getStoragePathFromUrl(t.thumbnail_url))
+                .filter(Boolean) as string[];
+
+            if (paths.length) {
+                await supabase.storage
+                    .from("course-assets")
+                    .remove(paths);
+            }
 
             alert("Module deleted successfully");
 
@@ -571,17 +587,8 @@ export default function ModuleAddEdit() {
 
         const topic = topics[index];
 
-        // 🧹 delete from storage if existing image
-        if (topic.thumbnailUrl) {
-            const path = getStoragePathFromUrl(topic.thumbnailUrl);
-
-            if (path) {
-                await supabase.storage
-                    .from("course-assets")
-                    .remove([path]);
-            }
-        }
-
+        // The stored image is NOT deleted here: if the admin leaves without
+        // saving, the topic still exists. Save cleans up unused images.
         if (topic.previewUrl) {
             URL.revokeObjectURL(topic.previewUrl);
         }

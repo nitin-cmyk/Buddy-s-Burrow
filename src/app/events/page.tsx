@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { findEventCategory } from "@/lib/eventCategories";
 
 export default function EventsPage() {
   const [selectedActivity, setSelectedActivity] = useState(0);
@@ -212,6 +213,7 @@ export default function EventsPage() {
 
             const { monthYear, day, weekday } = formatEventDate(event.event_date);
             const isSwapped = index % 2 !== 0;
+            const category = findEventCategory(event.category);
 
             const DetailCard = (
               <div className="relative w-full isolate lg:basis-1/2 rounded-[12px] aspect-[620/560]">
@@ -220,6 +222,22 @@ export default function EventsPage() {
                 <div className="absolute inset-0 z-[1] pointer-events-none">
                   <NotchedBorder />
                 </div>
+
+                {/* EVENT TYPE ICON — fills the notch cut into the top-left corner
+                    (notch is 76×76 in the 620×560 border artwork) */}
+                {category && (
+                  <div
+                    className="absolute top-0 left-0 z-[5] flex items-center justify-center"
+                    style={{ width: `${(76 / 620) * 100}%`, height: `${(76 / 560) * 100}%` }}
+                  >
+                    <img
+                      src={category.iconDark}
+                      alt={category.label}
+                      title={category.label}
+                      className="w-[68%] h-[68%] object-contain"
+                    />
+                  </div>
+                )}
 
                 {/* CONTENT */}
                 <div className="absolute inset-0 z-[10] px-6 sm:px-8 lg:px-[50px] flex flex-col justify-center">
@@ -262,14 +280,14 @@ export default function EventsPage() {
                   <a
                     href={event.link}
                     target="_blank"
-                    rel="noopener noreferrer" className="w-full h-full flex items-center gap-[2px] sm:gap-[4px] lg:gap-[7px] border-[1px] border-[#005715] rounded-[4px] sm:rounded-[8px] pl-[4%] pr-[1%] bg-[#FCFFF7]">
+                    rel="noopener noreferrer" className="w-full h-full flex items-center justify-center sm:justify-start gap-[2px] sm:gap-[4px] lg:gap-[7px] border-[1px] border-[#005715] rounded-[4px] sm:rounded-[8px] pl-[4%] pr-[1%] bg-[#FCFFF7]">
 
-                    <span className="font-poppins font-medium text-[#005715] whitespace-nowrap text-wrap text-[12px] sm:text-[16px]">
+                    <span className="font-poppins font-medium text-[#005715] whitespace-nowrap text-[12px] sm:text-[16px]">
                       Show Interest
                     </span>
 
                     <span className="bg-[#005715] text-white rounded-[4px] sm:rounded-[6px]
-                 flex items-center justify-center
+                 hidden sm:flex items-center justify-center
                  h-[90%] aspect-square shrink-0">
                       <img
                         src="/arrow-up-icon.svg"
@@ -283,31 +301,31 @@ export default function EventsPage() {
             );
 
             const DateCard = (
-              <div className="relative w-full lg:basis-1/2 rounded-[24px] aspect-[620/560] p-4 sm:p-6 lg:p-[30px] flex flex-col items-center justify-center gap-[6px] overflow-hidden shadow-sm">
+              <div className="relative w-full lg:basis-1/2 rounded-[24px] lg:aspect-[620/560] p-4 sm:p-6 lg:p-[30px] flex flex-col items-center justify-center gap-[6px] overflow-hidden shadow-sm">
                 <div className="absolute inset-0 bg-white/2" />
 
                 <div className="relative z-10 w-full text-center">
-                  <p className="font-poppins font-bold text-[28px] sm:text-[42px] lg:text-[58px] text-[#002E0B] pb-3">
+                  <p className="font-poppins font-bold text-[24px] sm:text-[36px] lg:text-[58px] text-[#002E0B] pb-3">
                     {monthYear}
                   </p>
                   <div className="w-full h-[1px] bg-[#CFE2A7]" />
                 </div>
 
-                <p className="relative z-10 font-poppins font-bold text-[120px] sm:text-[180px] lg:text-[200px] text-[#002E0B]">
+                <p className="relative z-10 font-poppins font-bold text-[80px] sm:text-[120px] lg:text-[200px] leading-none lg:leading-normal py-2 lg:py-0 text-[#002E0B]">
                   {day}
                 </p>
 
-                <p className="relative z-10 font-poppins font-bold text-[28px] sm:text-[40px] lg:text-[48px] text-[#002E0B]">
+                <p className="relative z-10 font-poppins font-bold text-[24px] sm:text-[32px] lg:text-[48px] text-[#002E0B]">
                   {weekday}
                 </p>
               </div>
             );
 
             return (
-              <div key={event.id} className="flex flex-col lg:flex-row gap-[36px]">
-                {!isSwapped && DetailCard}
+              // Date first on small screens; desktop alternates sides
+              <div key={event.id} className={`flex flex-col gap-4 sm:gap-6 lg:gap-[36px] ${isSwapped ? "lg:flex-row" : "lg:flex-row-reverse"}`}>
                 {DateCard}
-                {isSwapped && DetailCard}
+                {DetailCard}
               </div>
             );
           })}
@@ -393,7 +411,7 @@ export default function EventsPage() {
               className="
               border border-[#90B73B]
               rounded-[24px]
-              p-8
+              p-3 sm:p-8
               flex flex-col lg:flex-row
               items-center
               gap-[18px]
@@ -429,7 +447,7 @@ export default function EventsPage() {
     h-auto lg:h-[560px]
     border border-[#90B73B]
     rounded-[16px]
-    p-6
+    p-5 pt-16 sm:p-6 sm:pt-16
     flex flex-col justify-center
   "
               >
@@ -467,7 +485,7 @@ export default function EventsPage() {
         {/* Outer Container */}
         <div
           className="
-            max-w-[1340px] p-6
+            max-w-[1340px] p-3 sm:p-6
             h-auto lg:h-[384px]
             mx-auto
             border border-[#CFE2A7]
@@ -485,7 +503,7 @@ export default function EventsPage() {
               mx-auto
               border border-[#CFE2A7]
               rounded-[16px]
-              p-8
+              p-5 sm:p-8
               flex flex-col
               gap-[36px] items-center justify-center
             "
@@ -496,7 +514,7 @@ export default function EventsPage() {
                 w-full
                 max-w-[1184px]
                 flex flex-col
-                gap-[40px]
+                gap-[24px] sm:gap-[40px]
               "
             >
               {/* Heading */}
@@ -504,8 +522,8 @@ export default function EventsPage() {
                 className="
                   font-poppins
                   font-medium
-                  text-[42px] sm:text-[56px] lg:text-[82px]
-                  leading-[64.07px]
+                  text-[34px] sm:text-[56px] lg:text-[82px]
+                  leading-tight lg:leading-[64.07px]
                   text-[#00360C]
                   text-center
                   mx-auto

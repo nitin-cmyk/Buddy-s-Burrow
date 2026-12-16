@@ -4,29 +4,16 @@ import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { ChevronDown, Trash2, ArrowUp } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
+import { EVENT_CATEGORIES } from "@/lib/eventCategories";
 
-const categories = [
-    {
-        value: "Clean-Up Drive",
-        label: "Clean-Up Drive",
-        icon: "/cleanupdrive.svg",
-    },
-    {
-        value: "Eco Workshop",
-        label: "Eco Workshop",
-        icon: "/ecoworkshop.svg",
-    },
-    {
-        value: "School Campaign",
-        label: "School Campaign",
-        icon: "/schoolcampaign.svg",
-    },
-    {
-        value: "Nature walk",
-        label: "Nature walk",
-        icon: "/naturewalk.svg",
-    },
-];
+const categories = EVENT_CATEGORIES;
+
+// Today's date as YYYY-MM-DD in the admin's own timezone.
+// (toISOString() is UTC, which is "yesterday" in the US during the evening.)
+const todayLocal = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 
 
 export default function EventEditor() {
@@ -49,6 +36,8 @@ export default function EventEditor() {
     const [endTime, setEndTime] = useState("");
 
     const [date, setDate] = useState("");
+    // Date the event had when loaded, so editing a past event is still allowed
+    const [originalDate, setOriginalDate] = useState("");
 
     const [link, setLink] = useState("");
 
@@ -69,12 +58,11 @@ export default function EventEditor() {
         if (!date) return alert("Date is required");
         if (!link.trim()) return alert("Link is required");
 
-        // Prevent past date
-        const selectedDate = new Date(date);
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        // Prevent past dates for new events, or when the date is being changed.
+        // Both values are YYYY-MM-DD, so plain string comparison is correct.
+        const dateChanged = mode === "create" || date !== originalDate;
 
-        if (selectedDate < today) {
+        if (dateChanged && date < todayLocal()) {
             return alert("Event date cannot be in the past");
         }
 
@@ -151,6 +139,7 @@ export default function EventEditor() {
                 setEndTime(data.end_time || "");
 
                 setDate(data.event_date || "");
+                setOriginalDate(data.event_date || "");
                 setLink(data.link || "");
 
             } catch (err) {
@@ -301,7 +290,7 @@ export default function EventEditor() {
 
             <input
                 type="date"
-                min={new Date().toISOString().split("T")[0]}
+                min={originalDate && originalDate < todayLocal() ? originalDate : todayLocal()}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 className="w-full border border-[#CFE2A7] rounded-[12px] px-4 py-3 mb-5 sm:mb-6 outline-none text-[14px]"

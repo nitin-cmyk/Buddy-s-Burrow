@@ -8,89 +8,105 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
+import { formatMoney } from "../lib/donations";
 
-const data = [
-  { month: "Jan", monthly: 1200, oneTime: 400 },
-  { month: "Feb", monthly: 5000, oneTime: 600 },
-  { month: "Mar", monthly: 12000, oneTime: 2000 },
-  { month: "Apr", monthly: 15000, oneTime: 5000 },
-  { month: "May", monthly: 8000, oneTime: 2000 },
-  { month: "Jun", monthly: 15000, oneTime: 5000 },
-  { month: "Jul", monthly: 10000, oneTime: 800 },
-  { month: "Aug", monthly: 8000, oneTime: 1200 },
-  { month: "Sep", monthly: 5000, oneTime: 900 },
-  { month: "Oct", monthly: 12000, oneTime: 2000 },
-  { month: "Nov", monthly: 8000, oneTime: 3500 },
-  { month: "Dec", monthly: 18000, oneTime: 5000 },
-];
+type Props = {
+  data: { month: string; monthly: number; oneTime: number }[];
+  years: number[];
+  year: number;
+  onYearChange: (year: number) => void;
+};
 
-export default function YearlyContribution() {
+export default function YearlyContribution({ data, years, year, onYearChange }: Props) {
+  const totalMonthly = data.reduce((sum, d) => sum + d.monthly, 0);
+  const totalOneTime = data.reduce((sum, d) => sum + d.oneTime, 0);
+  const empty = totalMonthly + totalOneTime === 0;
+
   return (
-    <div className="bg-white rounded-2xl p-6 shadow-md w-full">
-      
+    <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-md w-full">
+
       {/* Header */}
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-[#3f6212] text-xl font-semibold">
+      <div className="flex justify-between items-center gap-3 mb-4 sm:mb-6">
+        <h2 className="text-[#3f6212] text-lg sm:text-xl font-semibold">
           Yearly Contribution
         </h2>
 
-        <div className="text-[#3f6212] font-medium cursor-pointer">
-          2025 ⌄
-        </div>
+        <select
+          value={year}
+          onChange={(e) => onYearChange(Number(e.target.value))}
+          aria-label="Year"
+          className="text-[#3f6212] font-medium bg-transparent cursor-pointer outline-none"
+        >
+          {years.map((y) => (
+            <option key={y} value={y}>{y}</option>
+          ))}
+        </select>
       </div>
 
       {/* Chart */}
-      <div className="w-full h-[300px]">
+      <div className="w-full h-[240px] sm:h-[300px] relative">
         <ResponsiveContainer>
-          <BarChart data={data} barCategoryGap={20}>
-            
+          <BarChart data={data} barCategoryGap="20%" margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
+
             <XAxis
               dataKey="month"
-              tick={{ fill: "#9ca3af" }}
+              tick={{ fill: "#9ca3af", fontSize: 12 }}
               axisLine={false}
               tickLine={false}
+              interval="preserveStartEnd"
+              minTickGap={4}
             />
 
             <YAxis
-              tick={{ fill: "#9ca3af" }}
+              width={52}
+              tick={{ fill: "#9ca3af", fontSize: 12 }}
               axisLine={false}
               tickLine={false}
+              tickFormatter={(v: number) => formatMoney(v)}
             />
 
-            <Tooltip />
+            <Tooltip formatter={(v) => formatMoney(Number(v))} />
 
-            {/* Light green (background/top) */}
+            {/* Light green (top) */}
             <Bar
               dataKey="monthly"
+              name="Monthly"
               stackId="a"
               fill="#cfe7b0"
               radius={[10, 10, 0, 0]}
             />
 
-            {/* Dark green (front/bottom) */}
+            {/* Dark green (bottom) */}
             <Bar
               dataKey="oneTime"
+              name="One-time"
               stackId="a"
               fill="#3f6212"
               radius={[10, 10, 0, 0]}
             />
           </BarChart>
         </ResponsiveContainer>
+
+        {empty && (
+          <p className="absolute inset-0 flex items-center justify-center text-gray-400 text-sm pointer-events-none">
+            No donations received in {year}
+          </p>
+        )}
       </div>
 
       {/* Footer Legend */}
-      <div className="flex justify-between mt-6 text-sm text-gray-600">
-        
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded-full bg-[#cfe7b0]" />
-          Total Monthly Payment Contributions
-          <span className="ml-4 font-semibold text-black">$1,000</span>
+      <div className="flex flex-col md:flex-row justify-between gap-3 md:gap-8 mt-4 sm:mt-6 text-sm text-gray-600">
+
+        <div className="flex items-center gap-2 md:flex-1">
+          <div className="w-4 h-4 shrink-0 rounded-full bg-[#cfe7b0]" />
+          <span className="flex-1">Total Monthly Payment Contributions</span>
+          <span className="font-semibold text-black">{formatMoney(totalMonthly)}</span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded-full bg-[#3f6212]" />
-          Total One Time Contributions
-          <span className="ml-4 font-semibold text-black">$7,250</span>
+        <div className="flex items-center gap-2 md:flex-1">
+          <div className="w-4 h-4 shrink-0 rounded-full bg-[#3f6212]" />
+          <span className="flex-1">Total One Time Contributions</span>
+          <span className="font-semibold text-black">{formatMoney(totalOneTime)}</span>
         </div>
 
       </div>
