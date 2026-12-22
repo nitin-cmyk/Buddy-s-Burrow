@@ -5,15 +5,15 @@ import { useRouter, useParams } from "next/navigation";
 import { ChevronDown, Trash2, ArrowUp } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { EVENT_CATEGORIES } from "@/lib/eventCategories";
+import GoBack from "./GoBack";
+import { todayLocal } from "../lib/dates";
+import { useUnsavedChanges } from "../lib/useUnsavedChanges";
+import { toast, confirmDialog } from "./feedback";
 
 const categories = EVENT_CATEGORIES;
 
 // Today's date as YYYY-MM-DD in the admin's own timezone.
 // (toISOString() is UTC, which is "yesterday" in the US during the evening.)
-const todayLocal = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 
 
 export default function EventEditor() {
@@ -41,29 +41,36 @@ export default function EventEditor() {
 
     const [link, setLink] = useState("");
 
+    // Warn before leaving with unsaved edits
+    const [loaded, setLoaded] = useState(false);
+    const { markSaved } = useUnsavedChanges(
+        JSON.stringify([category, location, startTime, endTime, date, link]),
+        mode === "create" || loaded,
+    );
+
 
     const handleSave = async () => {
 
         if (loading) return;
 
-        if (!category) return alert("Category is required");
-        if (!location.trim()) return alert("Location is required");
-        if (!startTime) return alert("Start time is required");
-        if (!endTime) return alert("End time is required");
+        if (!category) return toast.error("Category is required");
+        if (!location.trim()) return toast.error("Location is required");
+        if (!startTime) return toast.error("Start time is required");
+        if (!endTime) return toast.error("End time is required");
 
         if (startTime >= endTime) {
-            return alert("End time must be after start time");
+            return toast.error("End time must be after start time");
         }
 
-        if (!date) return alert("Date is required");
-        if (!link.trim()) return alert("Link is required");
+        if (!date) return toast.error("Date is required");
+        if (!link.trim()) return toast.error("Link is required");
 
         // Prevent past dates for new events, or when the date is being changed.
         // Both values are YYYY-MM-DD, so plain string comparison is correct.
         const dateChanged = mode === "create" || date !== originalDate;
 
         if (dateChanged && date < todayLocal()) {
-            return alert("Event date cannot be in the past");
+            return toast.error("Event date cannot be in the past");
         }
 
         try {
@@ -84,7 +91,7 @@ export default function EventEditor() {
 
                 if (error) throw error;
 
-                alert("Event created successfully");
+                toast.success("Event created successfully");
 
             } else {
 
@@ -104,14 +111,15 @@ export default function EventEditor() {
 
                 if (error) throw error;
 
-                alert("Event updated successfully");
+                toast.success("Event updated successfully");
             }
 
+            markSaved();
             router.push("/admin/events");
 
         } catch (err: any) {
             console.error(err);
-            alert(err?.message || "Something went wrong");
+            toast.error(err?.message || "Something went wrong");
         } finally {
             setLoading(false);
         }
@@ -141,10 +149,11 @@ export default function EventEditor() {
                 setDate(data.event_date || "");
                 setOriginalDate(data.event_date || "");
                 setLink(data.link || "");
+                setLoaded(true);
 
             } catch (err) {
                 console.error(err);
-                alert("Failed to load event");
+                toast.error("Failed to load event");
             } finally {
                 setFetching(false);
             }
@@ -167,12 +176,7 @@ export default function EventEditor() {
         <div className="px-3 sm:px-6 lg:px-10 py-5 sm:py-6 max-w-[900px] mx-auto">
 
             {/* GO BACK */}
-            <button
-                onClick={() => router.back()}
-                className="border border-[#455F0F] px-4 py-2 rounded-lg text-[#455F0F] mb-5 sm:mb-6 text-[14px]"
-            >
-                ← Go back
-            </button>
+            <GoBack href="/admin/events" className="mb-5 sm:mb-6" />
 
             {/* TITLE */}
             <h1 className="text-[22px] sm:text-[25px] font-medium text-[#455F0F] mb-6 sm:mb-8">
@@ -315,9 +319,13 @@ export default function EventEditor() {
                     <button
                         onClick={async () => {
 
-                            if (!confirm("Are you sure you want to delete this event?")) return;
+                            if (!(await confirmDialog({
+                                title: "Delete this event?",
+                                message: "It will be removed from the website. This can't be undone.",
+                                confirmLabel: "Delete event",
+                            }))) return;
 
-                            if (!eventId) return alert("Missing event ID");
+                            if (!eventId) return toast.error("Missing event ID");
 
                             const { error } = await supabase
                                 .from("events")
@@ -325,11 +333,11 @@ export default function EventEditor() {
                                 .eq("id", eventId);
 
                             if (error) {
-                                alert(error.message);
+                                toast.error(error.message);
                                 return;
                             }
 
-                            alert("Event deleted");
+                            toast.success("Event deleted");
                             router.push("/admin/events");
                         }}
 

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { User, Info, Search, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { fetchCourseProgress } from "@/lib/courseProgress";
 import Image from "next/image";
@@ -19,12 +20,17 @@ export default function ProfilePage() {
   const [showNameModal, setShowNameModal] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const router = useRouter();
 
   useEffect(() => {
     const fetchData = async () => {
       const { data: userData } = await supabase.auth.getUser();
 
-      if (!userData?.user) return;
+      // Logged out: go to login (replace, so Back doesn't return to a dead page)
+      if (!userData?.user) {
+        router.replace("/login");
+        return;
+      }
 
       setUser(userData.user);
 

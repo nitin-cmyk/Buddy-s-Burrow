@@ -3,18 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BookOpen, Leaf, Globe, DollarSign } from "lucide-react";
-import DonutChart from "../components/DonutChart";
-import BarChart from "../components/BarChart";
+import RevenueDistribution from "../components/DonutChart";
+import OverallDonations from "../components/BarChart";
 import { supabase } from "@/lib/supabaseClient";
-import { DonationRow, fetchDonations, formatMoney, lastMonthsTotals, totalsByType } from "../lib/donations";
+import { todayLocal } from "../lib/dates";
+import { DonationRow, fetchDonations, formatMoney, totalsByType } from "../lib/donations";
 
 type Counts = { courses: number | null; events: number | null; blogs: number | null };
 
-// Today's date as YYYY-MM-DD in local time (events store a date)
-const todayLocal = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 
 export default function AdminDashboard() {
     const [counts, setCounts] = useState<Counts>({ courses: null, events: null, blogs: null });
@@ -26,7 +22,7 @@ export default function AdminDashboard() {
             const [courses, events, blogs] = await Promise.all([
                 supabase.from("courses").select("id", { count: "exact", head: true }).eq("status", "published"),
                 supabase.from("events").select("id", { count: "exact", head: true }).gte("event_date", todayLocal()),
-                supabase.from("news_recaps").select("id", { count: "exact", head: true }),
+                supabase.from("news_recaps").select("id", { count: "exact", head: true }).eq("status", "published"),
             ]);
 
             for (const r of [courses, events, blogs]) {
@@ -77,21 +73,20 @@ export default function AdminDashboard() {
 
                     </div>
 
+                    <h2 className="text-[20px] sm:text-[22px] font-medium text-[#455F0F] mb-4">Donations Overview</h2>
+
                     {error && <p role="alert" className="mb-4 text-red-600">{error}</p>}
 
-                    <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-md">
-                        <h2 className="text-green-800 font-semibold text-lg mb-4">
-                            Revenue Distribution
-                        </h2>
-                        {donations === null ? (
-                            <p className="text-gray-500 py-10 text-center">Loading donation figures…</p>
-                        ) : (
-                            <div className="flex flex-col xl:flex-row justify-around items-center gap-8">
-                                <DonutChart monthly={totals!.monthly} oneTime={totals!.oneTime} />
-                                <BarChart data={lastMonthsTotals(donations, 6)} />
-                            </div>
-                        )}
-                    </div>
+                    {donations === null ? (
+                        <p className="text-gray-500 py-10 text-center">Loading donation figures…</p>
+                    ) : (
+                        // Revenue Distribution (~40%) beside Overall Donations (~60%), same
+                        // height; stacked below 1280px so the bar chart gets the full width
+                        <div className="grid grid-cols-1 xl:grid-cols-[2fr_3fr] gap-4 sm:gap-6 items-stretch">
+                            <RevenueDistribution donations={donations} />
+                            <OverallDonations donations={donations} />
+                        </div>
+                    )}
                 </div>
             </main>
         </div>

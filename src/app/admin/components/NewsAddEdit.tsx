@@ -1,9 +1,12 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Upload, Save } from "lucide-react";
+import { Upload, Save, ArrowUp, ArrowDown, FileEdit } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import GoBack from "./GoBack";
+import { useUnsavedChanges } from "../lib/useUnsavedChanges";
+import { toast, confirmDialog } from "./feedback";
 
 type NewsEditorProps = {
     mode: "create" | "edit";
@@ -28,6 +31,16 @@ export default function NewsEditor({ mode }: NewsEditorProps) {
     const [image, setImage] = useState<File | null>(null);
     const [loading, setLoading] = useState(false);
     const [fetching, setFetching] = useState(false);
+    // Draft posts are hidden from the public site until published
+    const [status, setStatus] = useState<"draft" | "published">("draft");
+    const [publishedAt, setPublishedAt] = useState<string | null>(null);
+
+    // Warn before leaving with unsaved edits (a newly picked image counts too)
+    const [loaded, setLoaded] = useState(false);
+    const { markSaved } = useUnsavedChanges(
+        JSON.stringify([title, content, image ? `${image.name}:${image.size}` : null]),
+        mode === "create" || loaded,
+    );
 
 
     const fileRef = useRef<HTMLInputElement>(null);
@@ -55,10 +68,13 @@ export default function NewsEditor({ mode }: NewsEditorProps) {
                 setContent(data.content || "");
                 setExistingThumbnail(data.thumbnail_url || null);
                 setPreviewUrl(data.thumbnail_url || null);
+                setStatus(data.status === "published" ? "published" : "draft");
+                setPublishedAt(data.published_at ?? null);
+                setLoaded(true);
 
             } catch (err) {
                 console.error(err);
-                alert("Failed to load blog");
+                toast.error("Failed to load blog");
             } finally {
                 setFetching(false);
             }
@@ -79,28 +95,32 @@ export default function NewsEditor({ mode }: NewsEditorProps) {
 
 
 
-    const handleSave = async () => {
+    /**
+     * Save the post. `nextStatus` "keep" leaves a draft a draft and a published
+     * post published; "published" / "draft" also publish or unpublish it.
+     */
+    const handleSave = async (nextStatus: "keep" | "draft" | "published" = "keep") => {
 
         if (loading) return;
 
         if (!title.trim()) {
-            alert("Title is required");
+            toast.error("Title is required");
             return;
         }
 
         if (!content.trim()) {
-            alert("Content is required");
+            toast.error("Content is required");
             return;
         }
 
         // ✅ IMAGE VALIDATION
         if (mode === "create" && !image) {
-            alert("Thumbnail image is required");
+            toast.error("Thumbnail image is required");
             return;
         }
 
         if (mode === "edit" && !image && !existingThumbnail) {
-            alert("Thumbnail image is required");
+            toast.error("Thumbnail image is required");
             return;
         }
 
@@ -152,21 +172,32 @@ export default function NewsEditor({ mode }: NewsEditorProps) {
                 }
             }
 
+            // ================= STATUS ==============
+            const finalStatus = nextStatus === "keep" ? status : nextStatus;
+            // First time a post goes live it gets its publish date; unpublishing
+            // and re-publishing keeps the original date.
+            const finalPublishedAt =
+                finalStatus === "published" ? (publishedAt ?? new Date().toISOString()) : publishedAt;
+
+            const fields = {
+                title: title.trim(),
+                content: content.trim(),
+                thumbnail_url: finalThumbnail,
+                status: finalStatus,
+                published_at: finalPublishedAt,
+            };
+
             // ================= INSERT ==============
 
             if (mode === "create") {
 
                 const { error } = await supabase
                     .from("news_recaps")
-                    .insert({
-                        title: title.trim(),
-                        content: content.trim(),
-                        thumbnail_url: finalThumbnail
-                    });
+                    .insert(fields);
 
                 if (error) throw error;
 
-                alert("Blog created successfully");
+                toast.success(finalStatus === "published" ? "Blog published" : "Blog saved as draft");
 
             } else {
 
@@ -174,25 +205,26 @@ export default function NewsEditor({ mode }: NewsEditorProps) {
 
                 const { error } = await supabase
                     .from("news_recaps")
-                    .update({
-                        title: title.trim(),
-                        content: content.trim(),
-                        thumbnail_url: finalThumbnail
-                    })
+                    .update({ ...fields, updated_at: new Date().toISOString() })
                     .eq("id", newsId);
 
 
                 if (error) throw error;
 
-                alert("Blog updated successfully");
+                toast.success(
+                    nextStatus === "published" ? "Blog published"
+                        : nextStatus === "draft" ? "Blog unpublished — it's now a draft"
+                            : "Blog updated"
+                );
             }
 
+            markSaved();
             router.push("/admin/news&recaps");
 
 
         } catch (err: any) {
             console.error(err);
-            alert(err?.message || "Failed to save blog");
+            toast.error(err?.message || "Failed to save blog");
         } finally {
             setLoading(false);
         }
@@ -226,12 +258,7 @@ export default function NewsEditor({ mode }: NewsEditorProps) {
         <div className="px-3 sm:px-6 lg:px-10 py-4 max-w-[1400px] mx-auto">
 
             {/* GO BACK */}
-            <button
-                onClick={() => router.back()}
-                className="border border-[#455F0F] px-3 sm:px-4 py-2 rounded-lg text-[#455F0F] mb-6 text-sm sm:text-base"
-            >
-                ← Go back
-            </button>
+            <GoBack href="/admin/news&recaps" className="mb-6" />
 
             {/* TITLE */}
             <h1 className="text-[22px] sm:text-[25px] font-medium text-[#455F0F] mb-8">
@@ -269,12 +296,12 @@ export default function NewsEditor({ mode }: NewsEditorProps) {
                             if (!file) return;
 
                             if (!file.type.startsWith("image/")) {
-                                alert("Please upload a valid image");
+                                toast.error("Please upload a valid image");
                                 return;
                             }
 
                             if (file.size > 20 * 1024 * 1024) {
-                                alert("Image must be less than 20MB");
+                                toast.error("Image must be less than 20MB");
                                 return;
                             }
 
@@ -363,7 +390,11 @@ export default function NewsEditor({ mode }: NewsEditorProps) {
                         disabled={loading}
                         onClick={async () => {
 
-                            if (!confirm("Are you sure you want to delete this blog?")) return;
+                            if (!(await confirmDialog({
+                                title: "Delete this blog?",
+                                message: "The post and its image will be removed. This can't be undone.",
+                                confirmLabel: "Delete blog",
+                            }))) return;
 
                             if (existingThumbnail) {
                                 const path = getStoragePath(existingThumbnail);
@@ -376,7 +407,7 @@ export default function NewsEditor({ mode }: NewsEditorProps) {
                             }
 
                             if (!newsId) {
-                                alert("Missing news ID");
+                                toast.error("Missing news ID");
                                 return;
                             }
 
@@ -386,11 +417,11 @@ export default function NewsEditor({ mode }: NewsEditorProps) {
                                 .eq("id", newsId);
 
                             if (error) {
-                                alert(error.message);
+                                toast.error(error.message);
                                 return;
                             }
 
-                            alert("Blog deleted");
+                            toast.success("Blog deleted");
                             router.push("/admin/news&recaps");
                         }}
 
@@ -401,16 +432,37 @@ export default function NewsEditor({ mode }: NewsEditorProps) {
 
                 )}
 
+                {/* SAVE: as draft for a new post, keeps the current status otherwise */}
                 <button
-                    onClick={handleSave}
+                    onClick={() => handleSave(mode === "create" ? "draft" : "keep")}
                     disabled={loading}
-                    className="bg-[#455F0F] text-white px-8 sm:px-10 py-3 rounded-lg flex items-center justify-center gap-2 font-medium disabled:opacity-50"
+                    className="border border-[#7B7B7B] text-[#3E3E3E] px-8 sm:px-10 py-3 rounded-lg flex items-center justify-center gap-2 font-medium hover:bg-gray-100 transition disabled:opacity-50"
                 >
-                    {loading ? "Saving..." : "Save Changes"}
-                    <Save size={18} />
+                    {loading ? "Saving..." : mode === "create" ? "Save as Draft" : "Save Changes"}
+                    {mode === "create" ? <FileEdit size={18} /> : <Save size={18} />}
+                </button>
+
+                {/* PUBLISH / UNPUBLISH */}
+                <button
+                    onClick={() => handleSave(status === "published" ? "draft" : "published")}
+                    disabled={loading}
+                    className={`px-8 sm:px-10 py-3 rounded-lg flex items-center justify-center gap-2 font-medium transition disabled:opacity-50 ${
+                        status === "published"
+                            ? "text-[#FF5A1E] border border-[#FF5A1E] hover:bg-orange-50"
+                            : "bg-[#455F0F] hover:bg-[#3c530c] text-white"
+                    }`}
+                >
+                    {status === "published" ? "Unpublish" : "Publish"}
+                    {status === "published" ? <ArrowDown size={18} /> : <ArrowUp size={18} />}
                 </button>
 
             </div>
+
+            {mode === "edit" && (
+                <p className="mt-3 text-center text-[12px] text-gray-500" aria-live="polite">
+                    {status === "published" ? "This post is live on the website" : "This post is a draft — only admins can see it"}
+                </p>
+            )}
 
         </div >
     );

@@ -1,6 +1,7 @@
 "use client";
 
-import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
+import { useState } from "react";
+import DonutRing, { Slice } from "./DonutRing";
 
 type Props = {
   successMonthly: number;
@@ -10,74 +11,46 @@ type Props = {
 };
 
 export default function PaymentStatusDonut({ successMonthly, successOneTime, failedMonthly, failedOneTime }: Props) {
-  const data = [
-    { name: "Successful Monthly", value: successMonthly, color: "#84cc16" },
-    { name: "Successful One-Time", value: successOneTime, color: "#3f6212" },
-    { name: "Failed Monthly", value: failedMonthly, color: "#ff5a1f" },
-    { name: "Failed One-Time", value: failedOneTime, color: "#b91c1c" },
+  const data: Slice[] = [
+    { name: "Successful Monthly Autopays", value: successMonthly, color: "#90B73B" },
+    { name: "Successful One-Time Payments", value: successOneTime, color: "#455F0F" },
+    { name: "Failed Monthly Autopays", value: failedMonthly, color: "#FF5A1E" },
+    { name: "Failed One-Time Payments", value: failedOneTime, color: "#B91C1C" },
   ];
 
-  const total = data.reduce((acc, item) => acc + item.value, 0);
+  // Slice (or legend row) under the pointer; its share shows in a bubble
+  const [active, setActive] = useState<number | null>(null);
 
   return (
-    <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm flex flex-col lg:flex-row items-center justify-around gap-6">
+    <div
+      aria-label="Payment status"
+      className="bg-white rounded-[16px] p-4 sm:p-8 shadow-[0_0_12px_0_rgba(0,0,0,0.04)] flex flex-col lg:flex-row items-center justify-around gap-6"
+    >
 
-      {/* Donut Chart */}
-      <div className="relative w-[200px] h-[200px] sm:w-[260px] sm:h-[260px] shrink-0">
+      <DonutRing
+        data={data}
+        active={active}
+        onActiveChange={setActive}
+        formatShare={(share) => `${Math.round(share)}%`}
+        emptyText="No payments yet"
+      />
 
-        {total > 0 ? (
-          <ResponsiveContainer>
-            <PieChart>
-              <Pie
-                data={data}
-                innerRadius="40%"
-                outerRadius="75%"
-                dataKey="value"
-                stroke="none"
-              >
-                {data.map((entry, index) => (
-                  <Cell key={index} fill={entry.color} />
-                ))}
-              </Pie>
-            </PieChart>
-          </ResponsiveContainer>
-        ) : (
-          <div className="w-full h-full rounded-full border-[32px] sm:border-[42px] border-gray-100 flex items-center justify-center text-gray-400 text-sm text-center">
-            No payments yet
-          </div>
-        )}
-      </div>
-
-      {/* Legend with share of all payments */}
-      <div className="flex flex-col gap-3 sm:gap-4 w-full max-w-[340px]">
-
-        <p className="text-[#3f6212] font-semibold">Payment status</p>
-
+      {/* Legend: number of payments per group */}
+      <div className="flex flex-col gap-4 w-full max-w-[500px]">
         {data.map((item, index) => (
-          <div key={index} className="flex items-center justify-between">
-
-            <div className="flex items-center gap-3">
-              <div
-                className="w-4 h-4 rounded-full"
-                style={{ backgroundColor: item.color }}
-              />
-              <span className="text-gray-600 text-sm">
-                {item.name}
-              </span>
+          <div
+            key={index}
+            className="flex items-center justify-between gap-4"
+            onMouseEnter={() => setActive(index)}
+            onMouseLeave={() => setActive(null)}
+          >
+            <div className="flex items-center gap-4 min-w-0">
+              <span className="w-5 h-5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
+              <span className="text-[#7B7B7B] text-[15px] sm:text-[16px]">{item.name}</span>
             </div>
-
-            <span className="font-semibold text-black">
-              {item.value}
-              {total > 0 && (
-                <span className="ml-2 text-gray-400 font-normal text-sm">
-                  ({Math.round((item.value / total) * 100)}%)
-                </span>
-              )}
-            </span>
-
+            <span className="text-black text-[20px] sm:text-[22px]">{item.value}</span>
           </div>
         ))}
-
       </div>
     </div>
   );

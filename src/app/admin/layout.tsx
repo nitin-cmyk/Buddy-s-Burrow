@@ -1,5 +1,6 @@
 import AdminSidebar from "./components/AdminSidebar";
 import AdminNavbar from "./components/AdminNavbar";
+import { FeedbackHost } from "./components/feedback";
 
 export default function AdminLayout({
   children,
@@ -20,6 +21,9 @@ export default function AdminLayout({
         </div>
 
       </main>
+
+      {/* Toast messages + confirm boxes for all admin pages */}
+      <FeedbackHost />
     </div>
   );
 }

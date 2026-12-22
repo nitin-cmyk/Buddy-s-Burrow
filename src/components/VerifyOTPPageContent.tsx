@@ -112,15 +112,14 @@ export default function VerifyOTPPageContent() {
 
     setError("");
 
-    const resendType =
+    // auth.resend() can't send password-reset emails (it only supports
+    // signup / email-change), so a reset code is requested again instead.
+    const { error } =
       flowType === "recovery"
-        ? "recovery"
-        : "signup";
-
-    const { error } = await supabase.auth.resend({
-      email,
-      type: resendType as unknown as "signup",
-    });
+        ? await supabase.auth.resetPasswordForEmail(email, {
+            redirectTo: `${window.location.origin}/reset-password`,
+          })
+        : await supabase.auth.resend({ email, type: "signup" });
 
     if (error) {
       setError(error.message);
@@ -161,7 +160,7 @@ export default function VerifyOTPPageContent() {
 
               <p className="text-[#7B7B7B] text-[14px] mb-[32px]">
                 {flowType === "recovery"
-                  ? "Enter the code to reset your password."
+                  ? `If an account exists for ${email ?? "this email"}, we’ve sent it a 6-digit code. Enter it below, or use the button in the email.`
                   : "We’ve sent a 6-digit code to verify your email."}
               </p>
 

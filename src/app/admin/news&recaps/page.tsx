@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import NewsCard from "../components/NewsCard";
-import CreateNewsCard from "../components/CreateNewscard";
+import ListPage, { CreateCard } from "../components/ListPage";
 import { supabase } from "@/lib/supabaseClient";
 
 type NewsItem = {
@@ -10,12 +10,15 @@ type NewsItem = {
   title: string;
   thumbnail_url: string;
   created_at: string;
+  status: "draft" | "published";
+  published_at: string | null;
 };
 
 export default function NewsPage() {
 
   const [news, setNews] = useState<NewsItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
 
@@ -30,6 +33,7 @@ export default function NewsPage() {
 
       if (error) {
         console.error(error);
+        setError("Couldn't load news & recaps. Please refresh the page.");
         setLoading(false);
         return;
       }
@@ -51,19 +55,13 @@ export default function NewsPage() {
   };
 
   return (
-    <div className="p-2 sm:p-4 lg:p-6">
-
-      <h1 className="text-[25px] font-medium text-[#455F0F] mb-8">
-        News & Recaps
-      </h1>
-
-      {loading && (
-        <div className="text-center text-[#455F0F] mb-6">
-          Loading news...
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-8">
+    <ListPage
+      title="All News & Recaps"
+      loading={loading}
+      loadingText="Loading news & recaps…"
+      error={error}
+      emptyText={news.length === 0 && "No news or recaps yet. Use “Create New Blog” to write the first one."}
+    >
 
         {news.map(item => (
           <NewsCard
@@ -71,17 +69,18 @@ export default function NewsPage() {
             item={{
               id: item.id,
               title: item.title,
-              date: formatDate(item.created_at),
-              status: "published",
+              // Published posts show their publish date, drafts when they were started
+              date: item.status === "published" && item.published_at
+                ? formatDate(item.published_at)
+                : `Started ${formatDate(item.created_at)}`,
+              status: item.status,
               image: item.thumbnail_url
             }}
           />
         ))}
 
-        <CreateNewsCard />
+        <CreateCard href="/admin/news&recaps/new" label="Create New Blog" />
 
-      </div>
-
-    </div>
+    </ListPage>
   );
 }

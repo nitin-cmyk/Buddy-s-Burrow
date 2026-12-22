@@ -10,7 +10,7 @@ export default function NewsCard({ item }: any) {
     const published = item.status === "published";
 
     return (
-        <div className="bg-white rounded-[12px] p-2 shadow-sm">
+        <div className="bg-white rounded-[12px] p-2 shadow-sm w-full">
 
             <div className="relative w-full h-[160px] rounded-lg overflow-hidden">
                 <Image
@@ -25,11 +25,11 @@ export default function NewsCard({ item }: any) {
                 {item.title}
             </h3>
 
-            <div className="flex items-center justify-between mt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
 
-                {/* <p className="text-[13px] text-gray-500">
+                <p className="text-[13px] text-gray-500 whitespace-nowrap">
                     {item.date}
-                </p> */}
+                </p>
 
                 <div className="flex items-center gap-2">
 

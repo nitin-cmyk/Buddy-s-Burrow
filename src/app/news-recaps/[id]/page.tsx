@@ -33,7 +33,8 @@ export default function NewsDetailPage() {
         .from("news_recaps")
         .select("*")
         .eq("id", id)
-        .single();
+        .eq("status", "published") // drafts aren't public, even by direct link
+        .maybeSingle();
 
       if (error) throw error;
 

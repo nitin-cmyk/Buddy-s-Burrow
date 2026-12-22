@@ -35,8 +35,11 @@ export default async function NewsAndRecapsPage() {
 
     const { data: newsRecaps, error } = await supabase
         .from("news_recaps")
-        .select("id, title, thumbnail_url, created_at")
-        .order("created_at", { ascending: false });
+        // Drafts stay hidden; `created_at` here is the publish date (aliased)
+        // so the list sorts and shows dates by when each post went live
+        .select("id, title, thumbnail_url, created_at:published_at")
+        .eq("status", "published")
+        .order("published_at", { ascending: false });
 
     if (error) {
         console.error(error);

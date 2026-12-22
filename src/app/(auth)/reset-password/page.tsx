@@ -12,18 +12,29 @@ export default function ResetPasswordPage() {
   const router = useRouter();
 
   // ---------- SESSION GUARD ----------
+  // Two ways in: after entering the 6-digit code (already signed in), or from
+  // the button in the reset email, which returns here with ?code=… that has to
+  // be swapped for a session first.
   useEffect(() => {
     const checkSession = async () => {
-      const { data } = await supabase.auth.getSession();
+      let { data } = await supabase.auth.getSession();
 
-      // If user reached here WITHOUT verifying OTP
+      const code = new URLSearchParams(window.location.search).get("code");
+      if (!data.session && code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        if (!error) ({ data } = await supabase.auth.getSession());
+      }
+
+      // Don't leave the one-time code in the address bar / history
+      if (code) window.history.replaceState(null, "", "/reset-password");
+
       if (!data.session) {
         router.replace("/forgot-password?expired=1");
       }
     };
 
     checkSession();
-  }, []);
+  }, [router]);
 
 
   const [showPass, setShowPass] = useState(false);

@@ -1,132 +1,83 @@
 "use client";
 
-import { Pencil, Plus } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
-import { findEventCategory } from "@/lib/eventCategories";
+import ListPage, { CreateCard } from "../components/ListPage";
+import EventCard from "../components/EventCard";
+import { todayLocal } from "../lib/dates";
 
 type Event = {
   id: string;
   category: string;
-  location: string;
+  location: string | null;
   event_date: string;
-  start_time: string;
-  end_time: string;
+  start_time: string | null;
+  end_time: string | null;
 };
 
 export default function EventsPage() {
 
-  const router = useRouter();
-
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
-
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    fetchEvents();
-  }, []);
-
-  const fetchEvents = async () => {
-    try {
+    const fetchEvents = async () => {
       const { data, error } = await supabase
         .from("events")
         .select("*")
-        .order("event_date", { ascending: true });
+        .order("event_date", { ascending: true })
+        .order("start_time", { ascending: true });
 
-      if (error) throw error;
-
-      setEvents(data || []);
-
-    } catch (err) {
-      console.error(err);
-      alert("Failed to load events");
-    } finally {
+      if (error) {
+        console.error("Fetch events error:", error);
+        setError("Couldn't load events. Please refresh the page.");
+      } else {
+        setEvents(data || []);
+      }
       setLoading(false);
-    }
-  };
+    };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-[60vh] text-[#455F0F] text-lg font-medium">
-        Loading events…
-      </div>
-    );
-  }
+    fetchEvents();
+  }, []);
+
+  // Upcoming: soonest first. Past: most recent first. Dates are YYYY-MM-DD,
+  // so comparing the strings compares the dates.
+  const today = todayLocal();
+  const upcoming = events.filter((e) => e.event_date >= today);
+  const past = events.filter((e) => e.event_date < today).reverse();
 
   return (
-    <div className="px-4 sm:px-6 lg:px-8 py-6">
-
-      <h1 className="text-[24px] font-medium text-[#455F0F] mb-8">
-        All Events
-      </h1>
-
-      {events.length === 0 && (
-        <div className="text-center text-[#7B7B7B] py-20">
-          No events yet
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-8">
-
-        {events.map(event => {
-
-          // Find matching category config
-          const category = findEventCategory(event.category);
-
-          return (
-            <div
-              key={event.id}
-              className="bg-white rounded-[12px] border border-[#E5E5E5] p-2 shadow-sm"
-            >
-
-              {/* ICON */}
-              <div className="bg-[#EEF5E6] rounded-[4px] h-[180px] flex items-center justify-center mb-4">
-                <img
-                  src={category?.icon || "/cleanupdrive.svg"}
-                  alt={category?.label || "Event"}
-                  className="h-[60px] w-[60px] object-contain"
-                />
-              </div>
-
-              {/* TITLE */}
-              <p className="text-[14px] text-[#00360C] font-medium mb-1 break-words">
-                {category?.label || event.category}
-              </p>
-
-
-              {/* ACTION */}
-              <div className="flex justify-end">
-                <button
-                  onClick={() => router.push(`/admin/events/${event.id}`)}
-                  className="flex items-center gap-1 bg-[#455F0F] text-white px-3 py-1 rounded-full text-[12px]"
-                >
-                  Edit
-                  <Pencil size={12} />
-                </button>
-              </div>
-
+    <ListPage
+      title="All Events"
+      loading={loading}
+      loadingText="Loading events…"
+      error={error}
+      emptyText={upcoming.length === 0 && (past.length
+        ? "No upcoming events. Use “Create New Event” to add the next one."
+        : "No events yet. Use “Create New Event” to add the first one.")}
+      after={
+        past.length > 0 && (
+          <section className="mt-10 sm:mt-12">
+            <h2 className="text-[18px] sm:text-[20px] font-medium text-[#455F0F] mb-4 sm:mb-6">
+              Past events <span className="text-[14px] font-normal text-gray-500">({past.length})</span>
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6 sm:gap-8">
+              {past.map((event) => (
+                <EventCard key={event.id} event={event} past />
+              ))}
             </div>
-          );
-        })}
+          </section>
+        )
+      }
+    >
 
-        {/* CREATE CARD */}
-        <div className="bg-white rounded-[16px] border border-[#E5E5E5] p-2 shadow-sm">
+      {upcoming.map((event) => (
+        <EventCard key={event.id} event={event} />
+      ))}
 
-          <button
-            onClick={() => router.push("/admin/events/new")}
-            className="bg-[#E9E9E9] rounded-[12px] h-[245px] w-full flex flex-col items-center justify-center gap-2"
-          >
-            <Plus size={40} />
-            <p className="text-[14px] text-black">
-              Post New Event
-            </p>
-          </button>
+      <CreateCard href="/admin/events/new" label="Create New Event" />
 
-        </div>
-
-      </div>
-
-    </div>
+    </ListPage>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import CourseCard from "../components/CourseCard";
-import CreateCourseCard from "../components/CreateCourseCard";
+import ListPage, { CreateCard } from "../components/ListPage";
 import { supabase } from "@/lib/supabaseClient";
 
 type Course = {
@@ -17,6 +17,7 @@ export default function CoursesPage() {
 
     const [courses, setCourses] = useState<Course[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
     useEffect(() => {
 
@@ -30,6 +31,7 @@ export default function CoursesPage() {
 
             if (error) {
                 console.error("Fetch courses error:", error);
+                setError("Couldn't load courses. Please refresh the page.");
                 setLoading(false);
                 return;
             }
@@ -63,16 +65,13 @@ export default function CoursesPage() {
     }, []);
 
     return (
-        <div className="p-2 sm:p-4 lg:p-6">
-
-            <h1 className="text-[25px] font-medium text-[#455F0F] mb-8">
-                All Courses
-            </h1>
-
-            {loading ? (
-                <p className="text-gray-500">Loading courses...</p>
-            ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-8">
+        <ListPage
+            title="All Courses"
+            loading={loading}
+            loadingText="Loading courses…"
+            error={error}
+            emptyText={courses.length === 0 && "No courses yet. Use “Create New Course” to add the first one."}
+        >
 
                     {courses.map(course => (
                         <CourseCard
@@ -82,16 +81,13 @@ export default function CoursesPage() {
                                 title: course.title,
                                 modules: course.modules,
                                 status: course.status,
-                                image: course.cover_url ?? "/course.jpg"
+                                image: course.cover_url ?? "/coursesimg.jpg" // same fallback as the public site
                             }}
                         />
                     ))}
 
-                    <CreateCourseCard />
+                    <CreateCard href="/admin/courses/new" label="Create New Course" />
 
-                </div>
-            )}
-
-        </div>
+        </ListPage>
     );
 }

@@ -4,6 +4,9 @@ import { useState, useRef, useEffect } from "react";
 import { Upload, Plus } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import GoBack from "@/app/admin/components/GoBack";
+import { toast, confirmDialog } from "@/app/admin/components/feedback";
+import { useUnsavedChanges } from "@/app/admin/lib/useUnsavedChanges";
 
 
 type Topic = {
@@ -47,6 +50,18 @@ export default function ModuleAddEdit() {
     ]);
 
     const questionRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+    // Warn before leaving with unsaved edits. Topic images count by file
+    // (new upload) or URL (already saved).
+    const [loaded, setLoaded] = useState(false);
+    const { markSaved } = useUnsavedChanges(
+        JSON.stringify({
+            moduleTitle,
+            topics: topics.map((t) => [t.heading, t.text, t.resource, t.image ? `${t.image.name}:${t.image.size}` : t.thumbnailUrl]),
+            questions,
+        }),
+        mode === "create" || loaded,
+    );
 
 
     const getNextModuleOrder = async () => {
@@ -139,11 +154,12 @@ export default function ModuleAddEdit() {
                 setQuestions(mappedQuestions.length ? mappedQuestions : [
                     { text: "", options: ["", "", "", ""], correct: 0 }
                 ]);
+                setLoaded(true);
 
 
             } catch (err) {
                 console.error("Prefill error:", err);
-                alert("Failed to load module data");
+                toast.error("Failed to load module data");
             } finally {
                 setLoading(false);
             }
@@ -196,7 +212,7 @@ export default function ModuleAddEdit() {
     const removeQuestion = (index: number) => {
 
         if (questions.length === 1) {
-            alert("At least one question is required");
+            toast.error("At least one question is required");
             return;
         }
 
@@ -254,12 +270,12 @@ export default function ModuleAddEdit() {
 
 
         if (!file.type.startsWith("image/")) {
-            alert("Please upload a valid image file");
+            toast.error("Please upload a valid image file");
             return;
         }
 
         if (file.size > 20 * 1024 * 1024) {
-            alert("Image must be less than 20MB");
+            toast.error("Image must be less than 20MB");
             return;
         }
 
@@ -300,20 +316,20 @@ export default function ModuleAddEdit() {
         if (loading) return;
 
         if (!moduleTitle.trim()) {
-            alert("Module title required");
+            toast.error("Module title required");
             return;
         }
 
         const validTopics = topics.filter(t => t.heading.trim());
         if (validTopics.length === 0) {
-            alert("Add at least one valid topic");
+            toast.error("Add at least one valid topic");
             return;
         }
 
         const validQuestions = questions.filter(q => q.text.trim());
 
         if (validQuestions.length === 0) {
-            alert("Add at least one question");
+            toast.error("Add at least one question");
             return;
         }
 
@@ -514,13 +530,14 @@ export default function ModuleAddEdit() {
             }
 
 
-            // ✅ navigate
+            markSaved();
+            toast.success(mode === "edit" ? "Module saved" : "Module created");
             router.push(`/admin/courses/${courseId}`);
 
 
         } catch (err: any) {
             console.error(err);
-            alert(err?.message || "Failed to save module");
+            toast.error(err?.message || "Failed to save module");
         } finally {
             setLoading(false);
         }
@@ -530,9 +547,11 @@ export default function ModuleAddEdit() {
 
         if (!moduleId) return;
 
-        const confirmDelete = confirm(
-            "Are you sure you want to delete this module?\n\nThis action cannot be undone."
-        );
+        const confirmDelete = await confirmDialog({
+            title: "Delete this module?",
+            message: "Its topics and quiz will be removed. This can't be undone.",
+            confirmLabel: "Delete module",
+        });
 
         if (!confirmDelete) return;
 
@@ -565,13 +584,13 @@ export default function ModuleAddEdit() {
                     .remove(paths);
             }
 
-            alert("Module deleted successfully");
+            toast.success("Module deleted");
 
             router.push(`/admin/courses/${courseId}`);
 
         } catch (err: any) {
             console.error(err);
-            alert(err?.message || "Failed to delete module");
+            toast.error(err?.message || "Failed to delete module");
         } finally {
             setLoading(false);
         }
@@ -581,7 +600,7 @@ export default function ModuleAddEdit() {
     const removeTopic = async (index: number) => {
 
         if (topics.length === 1) {
-            alert("At least one topic is required");
+            toast.error("At least one topic is required");
             return;
         }
 
@@ -609,6 +628,9 @@ export default function ModuleAddEdit() {
     // =====================================================
     return (
         <div className="p-2 sm:p-6 lg:p-10 max-w-[1400px] mx-auto">
+
+            {/* Back to the course this module belongs to */}
+            <GoBack href={`/admin/courses/${courseId}`} className="mb-5 sm:mb-6" />
 
             <h1 className="text-[24px] font-medium text-[#455F0F] mb-8">
                 {mode === "edit" ? "Edit Module" : "Create Module"}

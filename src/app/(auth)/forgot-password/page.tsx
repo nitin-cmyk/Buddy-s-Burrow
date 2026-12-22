@@ -2,13 +2,21 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
-import { useRouter } from "next/navigation";
-// import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 
+// useSearchParams needs a Suspense boundary in the App Router
 export default function ForgotPasswordPage() {
+    return (
+        <Suspense fallback={null}>
+            <ForgotPasswordForm />
+        </Suspense>
+    );
+}
+
+function ForgotPasswordForm() {
 
     const router = useRouter();
 
@@ -16,8 +24,8 @@ export default function ForgotPasswordPage() {
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
 
-    // const params = useSearchParams();
-    // const expired = params.get("expired");
+    // Set when /reset-password sends people back because their link/code expired
+    const expired = useSearchParams().get("expired") === "1";
 
 
     // ---------- EMAIL VALID ----------
@@ -46,7 +54,8 @@ export default function ForgotPasswordPage() {
         const { error } = await supabase.auth.resetPasswordForEmail(
             cleanEmail,
             {
-                redirectTo: `${window.location.origin}/update-password`,
+                // The email's button lands here; the page signs the user in from the link
+                redirectTo: `${window.location.origin}/reset-password`,
             }
         );
 
@@ -55,19 +64,19 @@ export default function ForgotPasswordPage() {
         if (error) {
             console.log("SUPABASE ERROR:", error);
 
-            if (error.message.includes("rate limit")) {
-                setError("Too many requests. Please wait a minute.");
-            } else if (error.message.includes("User not found")) {
-                setError("This email is not registered.");
+            // Supabase never says whether an email is registered (so it can't be
+            // used to probe for accounts) — unknown emails succeed silently.
+            if (error.message.toLowerCase().includes("rate limit")) {
+                setError("Too many requests. Please wait a minute and try again.");
             } else {
-                setError("Unable to send OTP. Try again.");
+                setError("We couldn't send the reset email. Please try again.");
             }
             return;
         }
 
 
 
-        router.push(`/verify-otp?email=${cleanEmail}&type=recovery`);
+        router.push(`/verify-otp?email=${encodeURIComponent(cleanEmail)}&type=recovery`);
     };
 
 
@@ -126,20 +135,20 @@ export default function ForgotPasswordPage() {
                                 />
                             </div>
 
-                            {/* ERROR
-                            <div className="h-[22px] mb-[16px]">
-                                {expired && (
+                            {/* ERROR */}
+                            <div className="min-h-[22px] mb-[16px]">
+                                {expired && !error && (
                                     <p className="text-[#FF5A3C] text-[13px]">
-                                        Your reset session expired. Please request a new code.
+                                        Your reset link or code has expired. Please request a new one.
                                     </p>
                                 )}
 
                                 {error && (
-                                    <p className="text-[#FF5A3C] text-[13px]">
+                                    <p role="alert" className="text-[#FF5A3C] text-[13px]">
                                         {error}
                                     </p>
                                 )}
-                            </div> */}
+                            </div>
 
 
                             {/* BUTTON */}

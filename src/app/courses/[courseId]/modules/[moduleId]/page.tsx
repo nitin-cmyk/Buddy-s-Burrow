@@ -93,10 +93,13 @@ export default function ModulePage() {
             // get module info first
             const { data: moduleData } = await supabase
                 .from("modules")
-                .select("id, title, course_id, order_index")
+                .select("id, title, course_id, order_index, courses!inner(status)")
                 .eq("id", moduleId)
+                .eq("course_id", courseId)
+                .eq("courses.status", "published") // no draft-course modules by direct URL
                 .maybeSingle();
 
+            // null shows "Module not found"
             if (!moduleData) return;
 
             // MODULE LOCK CHECK

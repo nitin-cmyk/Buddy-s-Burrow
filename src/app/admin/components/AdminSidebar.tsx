@@ -92,7 +92,9 @@ export default function AdminSidebar() {
                                 <SideItem
                                     icon={item.icon}
                                     label={item.label}
-                                    active={pathname === item.href}
+                                    // Also active on the section's inner pages,
+                                    // e.g. Courses on /admin/courses/new
+                                    active={pathname === item.href || !!pathname?.startsWith(item.href + "/")}
                                 />
                             </Link>
                         ))}

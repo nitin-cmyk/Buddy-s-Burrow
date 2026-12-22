@@ -7,6 +7,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { useRouter } from "next/navigation";
+import GoBack from "./GoBack";
+import { useUnsavedChanges } from "../lib/useUnsavedChanges";
+import { toast, confirmDialog } from "./feedback";
 
 
 type Props = {
@@ -37,6 +40,13 @@ export default function CourseEditor({
     const router = useRouter();
 
     const [coverPreview, setCoverPreview] = useState<string | null>(null);
+
+    // Warn before leaving with unsaved edits (a newly picked cover counts too)
+    const [loaded, setLoaded] = useState(false);
+    const { markSaved } = useUnsavedChanges(
+        JSON.stringify([title, brief, coverPreview]),
+        mode === "create" || loaded,
+    );
 
     const params = useParams();
     const courseId = params?.courseId as string | undefined;
@@ -81,8 +91,11 @@ export default function CourseEditor({
                     newId = data.id;
                 });
 
-                // redirect to edit page after create
-                router.push(`/admin/courses/${newId}`);
+                // Go to the edit page after create; replace so Go back / browser
+                // Back skip the now-used "Create Course" form
+                markSaved();
+                router.replace(`/admin/courses/${newId}`);
+                toast.success("Course created — now add its modules");
             } else {
                 // Save edits WITHOUT changing status: a published course stays
                 // published. Only Publish/Unpublish changes the status.
@@ -101,11 +114,12 @@ export default function CourseEditor({
                 });
 
                 setSavedAt(new Date());
+                markSaved();
             }
 
         } catch (err) {
             console.error("Save course error:", err);
-            alert("Failed to save changes");
+            toast.error("Failed to save changes");
         } finally {
             setLoading(false);
         }
@@ -116,7 +130,7 @@ export default function CourseEditor({
         if (!isValid || mode !== "edit") return;
 
         if (status === "draft" && modulesList.length === 0) {
-            alert("Please add at least one module before publishing.");
+            toast.error("Please add at least one module before publishing.");
             return;
         }
 
@@ -142,7 +156,9 @@ export default function CourseEditor({
             });
 
             setStatus(newStatus);
+            toast.success(newStatus === "published" ? "Course published" : "Course unpublished — it's now a draft");
             setSavedAt(new Date());
+            markSaved();
 
             if (newStatus === "published") {
                 router.push("/admin/courses");
@@ -150,7 +166,7 @@ export default function CourseEditor({
 
         } catch (err) {
             console.error("Publish error:", err);
-            alert("Failed to update course status");
+            toast.error("Failed to update course status");
         } finally {
             setLoading(false);
         }
@@ -159,7 +175,11 @@ export default function CourseEditor({
     const handleDelete = async () => {
         if (!courseId) return;
 
-        const confirmDelete = confirm("Are you sure you want to delete this course?");
+        const confirmDelete = await confirmDialog({
+            title: "Delete this course?",
+            message: "The course, its modules, quizzes and learners' progress will be removed. This can't be undone.",
+            confirmLabel: "Delete course",
+        });
         if (!confirmDelete) return;
 
         setLoading(true);
@@ -191,11 +211,12 @@ export default function CourseEditor({
                 ...(topicRows || []).map((t) => getStoragePathFromUrl(t.thumbnail_url)),
             ]);
 
+            toast.success("Course deleted");
             router.push("/admin/courses");
 
         } catch (err) {
             console.error("Delete error:", err);
-            alert("Failed to delete course");
+            toast.error("Failed to delete course");
         } finally {
             setLoading(false);
         }
@@ -296,6 +317,7 @@ export default function CourseEditor({
                 setCoverPreview(data.cover_image_url);
                 setCoverUrl(data.cover_image_url);
             }
+            setLoaded(true);
         };
 
         fetchCourse();
@@ -338,9 +360,11 @@ export default function CourseEditor({
 
         if (!moduleId) return;
 
-        const confirmDelete = confirm(
-            "Are you sure you want to delete this module?\n\nThis action cannot be undone."
-        );
+        const confirmDelete = await confirmDialog({
+            title: "Delete this module?",
+            message: "Its topics and quiz will be removed. This can't be undone.",
+            confirmLabel: "Delete module",
+        });
 
         if (!confirmDelete) return;
 
@@ -370,10 +394,11 @@ export default function CourseEditor({
 
             // ✅ remove module from UI instantly
             setModulesList(prev => prev.filter(m => m.id !== moduleId));
+            toast.success("Module deleted");
 
         } catch (err: any) {
             console.error(err);
-            alert(err?.message || "Failed to delete module");
+            toast.error(err?.message || "Failed to delete module");
         } finally {
             setLoading(false);
         }
@@ -387,6 +412,8 @@ export default function CourseEditor({
 
     return (
         <div className="px-4 py-6 sm:px-6 lg:px-10 max-w-[1400px] mx-auto">
+
+            <GoBack href="/admin/courses" className="mb-5 sm:mb-6" />
 
             {/* PAGE TITLE */}
             <h1 className="text-[22px] sm:text-[25px] font-medium text-[#455F0F] mb-6 sm:mb-8">

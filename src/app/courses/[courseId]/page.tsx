@@ -47,15 +47,16 @@ export default function CoursesPage() {
                 .from("courses")
                 .select("id, title, brief, cover_image_url")
                 .eq("id", courseId)
-                .single();
+                .eq("status", "published") // drafts aren't public, even by direct URL
+                .maybeSingle();
 
             if (error) throw error;
 
+            // null (draft or unknown id) shows "Course not found" below
             setCourse(data);
 
         } catch (err) {
             console.error(err);
-            alert("Failed to load course");
         } finally {
             setLoading(false);
         }
