@@ -176,7 +176,7 @@ export default function Navbar() {
               href="/donateus"
               className="lg:w-[115px] px-4 py-2 text-center rounded-md text-sm font-medium font-poppins bg-[#005715] text-white border border-[#90B73B]"
             >
-              Donate Us
+              Donate
             </Link>
           </div>
         </div>
@@ -248,7 +248,7 @@ export default function Navbar() {
                 onClick={() => setMenuOpen(false)}
                 className="flex-1 px-4 py-2 rounded-md text-sm font-medium bg-[#005715] text-white border border-[#90B73B] text-center"
               >
-                Donate Us
+                Donate
               </Link>
 
             </div>
